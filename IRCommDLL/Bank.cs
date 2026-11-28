@@ -39228,17 +39228,18 @@ internal class Bank
 	{
 		ServicePointManager.Expect100Continue = false;
 		ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-		string text = "https://api.phonepe.com/apis/pg/checkout/ui/v2/upi-qr?t=";
-		string text2 = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
-		string text3 = "__5";
-		HttpWebRequest httpWebRequest = (HttpWebRequest)WebRequest.Create(text + text2 + text3);
-		string method = "GET";
-		httpWebRequest.Method = method;
-		httpWebRequest.ProtocolVersion = HttpVersion.Version11;
+        string text = "https://api.phonepe.com/apis/pg/checkout/ui/v2/pay";
+  //      string text2 = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
+		//string text3 = "__5";
+        HttpWebRequest httpWebRequest = (HttpWebRequest)WebRequest.Create(text);
+        string method = "POST";
+        httpWebRequest.Method = method;
+        httpWebRequest.ProtocolVersion = HttpVersion.Version11;
 		httpWebRequest.KeepAlive = true;
 		httpWebRequest.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
 		string accept = "application/json, text/plain, */*";
 		httpWebRequest.Accept = accept;
+        httpWebRequest.ContentType = "application/json";
 		string userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 		httpWebRequest.UserAgent = userAgent;
 		WebHeaderCollection headers = httpWebRequest.Headers;
@@ -39292,7 +39293,16 @@ internal class Bank
 		httpWebRequest.Referer = referer;
 		try
 		{
-			using HttpWebResponse httpWebResponse = (HttpWebResponse)httpWebRequest.GetResponse();
+            httpWebRequest.Headers.Add("x-device-type", "desktop");
+            httpWebRequest.Headers.Add("x-routing-key", "V");
+            httpWebRequest.Headers.Add("x-user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 OPR/133.0.0.0");
+            byte[] qrBytes = Encoding.UTF8.GetBytes("{\"type\":\"UPI_QR\"}");
+            httpWebRequest.ContentLength = qrBytes.Length;
+            using (Stream qrStream = httpWebRequest.GetRequestStream())
+            {
+                qrStream.Write(qrBytes, 0, qrBytes.Length);
+            }
+            using HttpWebResponse httpWebResponse = (HttpWebResponse)httpWebRequest.GetResponse();
 			using Stream stream = httpWebResponse.GetResponseStream();
 			using StreamReader streamReader = new StreamReader(stream);
 			return streamReader.ReadToEnd();
@@ -40004,16 +40014,22 @@ internal class Bank
 					}
 					response = GetUpiQr(text39);
 					string text63 = response;
-					string value19 = "qrCode";
-					if (text63.Contains(value19))
-					{
+                    string value19 = "qrData";
+                    if (!text63.Contains(value19))
+                    {
+                        clsMain.Lock("PhonePe QR empty. resp = " + response);
+                        string_91 = "PhonePe QR generate nahi hua";
+                        return false;
+                    }
+                    if (text63.Contains(value19))
+                    {
 						frmShowQR frmShowQR = new frmShowQR();
 						frmShowQR.clsMain = this.clsMain;
 						frmShowQR.TopMost = true;
 						string text64 = response;
 						string text65 = response;
-						string value20 = "qrCode";
-						text28 = text64.Substring(text65.IndexOf(value20) + 9);
+                        string value20 = "qrData";
+                        text28 = text64.Substring(text65.IndexOf(value20) + 9);
 						string text66 = text28;
 						string text67 = text28;
 						string value21 = "\"";
@@ -40027,7 +40043,7 @@ internal class Bank
 						array3[4] = class3_0.Txnamt;
 						string text71 = string.Concat(array3);
 						frmShowQR.method_1(text71);
-						DateTime dateTime = DateTime.Now.AddSeconds(62.0);
+						DateTime dateTime = DateTime.Now.AddSeconds(300.0);
 						string text72;
 						string value22;
 						do
