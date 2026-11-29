@@ -606,6 +606,8 @@ public partial class frmMain : Form
     {
         try
         {
+            _bnLogo.Image = BrandLogo.Get();
+            if (_bnLogo.Image != null) return;
             string[] paths =
             {
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "express-logo.png"),
