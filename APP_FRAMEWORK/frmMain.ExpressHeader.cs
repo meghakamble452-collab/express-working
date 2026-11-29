@@ -429,7 +429,7 @@ namespace APP_FRAMEWORK
                 if (wa.Width < 200 || wa.Height < 120) return;
 
                 exK = Math.Max(0.70f, Math.Min(1.25f, wa.Width / 1920f));
-                exBarH = ExS(134, exK);   // nav buttons end a hair above the bottom edge
+                exBarH = ExS(130, exK);   // two rows: brand+top row (64) and nav row (44); hair gap below
 
                 int needW = Math.Min(wa.Width - 20, ExS(1720, exK));
                 int needH = exBarH;
@@ -720,49 +720,25 @@ namespace APP_FRAMEWORK
                 int W = exCanvas.Width;
                 if (W < 20 || exCanvas.Height < 20) return;
 
-                if (exLogo != null) exLogo.Bounds = new Rectangle(ExS(14, k), ExS(13, k), ExS(56, k), ExS(56, k));
-
-                int rowY = ExS(86, k);
+                // ---- reference layout: brand panel spans both rows on the left; top row = clock, Vedio card,
+                //      Booking card, user info (right-aligned), power, close; bottom row = nav buttons ----
+                int pad = ExS(8, k);
+                int topY = pad, topH = ExS(64, k);
+                int rowY = topY + topH + ExS(6, k);
                 int rowH = ExS(44, k);
+                int brandW = ExBrandWidth(k);
+                exBrandRect = new Rectangle(pad, pad, brandW, rowY + rowH - pad);
 
-                if (exSwitchRow.Count > 0)
-                {
-                    exSwitchRow[0].Bounds = new Rectangle(ExS(16, k), rowY, ExS(150, k), rowH);
-                    if (exSwitchRow[0].Controls.Count > 0)
-                    {
-                        exSwitchRow[0].Controls[0].Size = new Size(ExS(44, k), ExS(24, k));
-                        exSwitchRow[0].Controls[0].Location = new Point(ExS(100, k), (rowH - ExS(24, k)) / 2);
-                    }
-                }
+                // the logo is painted (large) inside the brand panel so "EXPRESS" can overlap it
+                if (exLogo != null && exLogo.Visible) exLogo.Visible = false;
 
-                if (exModeBox != null)
-                {
-                    int boxW = ExS(24, k) + Math.Max(1, exSwitchRow.Count - 1) * ExS(74, k);
-                    int capW = TextRenderer.MeasureText("BOOKING MODE", ExCached("Segoe UI", 10f, FontStyle.Bold, k)).Width + ExS(22, k);
-                    boxW = Math.Max(boxW, capW);
-                    exModeBox.Bounds = new Rectangle(ExS(16, k) + ExS(150, k) + ExS(14, k), rowY, boxW, rowH);
+                int colX = exBrandRect.Right + ExS(10, k);
 
-                    for (int i = 1; i < exSwitchRow.Count; i++)
-                    {
-                        Panel r = exSwitchRow[i];
-                        int rowsW = (exSwitchRow.Count - 1) * ExS(74, k) - ExS(4, k);
-                        int ox = Math.Max(ExS(6, k), (boxW - rowsW) / 2);
-                        r.Bounds = new Rectangle(ox + (i - 1) * ExS(74, k), ExS(19, k), ExS(70, k), ExS(22, k));
-                        if (r.BackColor != Color.Transparent) r.BackColor = Color.Transparent;
-                        if (r.Controls.Count > 0)
-                        {
-                            if (r.Controls[0].BackColor != Color.Transparent) r.Controls[0].BackColor = Color.Transparent;
-                            r.Controls[0].Size = new Size(ExS(42, k), ExS(22, k));
-                            r.Controls[0].Location = new Point(ExS(14, k), 0);
-                        }
-                    }
-                }
-
-                int topY = ExS(21, k);
                 int btnH = ExS(40, k);
                 int closeW = ExS(46, k);
                 int gap = ExS(8, k);
-                int right = W - ExS(18, k);
+                int right = W - ExS(14, k);
+                int btnY = topY + (topH - btnH) / 2;
 
                 int closeX = right - closeW;
                 int powerX = closeX - gap - closeW;
@@ -776,71 +752,82 @@ namespace APP_FRAMEWORK
 
                 int userX = hasUser ? (powerX - gap - ExS(24, k) - gap - userW) : powerX;
                 int infoRight = hasUser ? userX : powerX;
+                int infoEnd = infoRight - ExS(8, k);        // the info card NEVER goes past this (power button side)
 
-                int clockX = ExS(318, k);
+                Panel[] chips = { exChId, exChVal, exChVer, exChPay };
+                int chipGap = ExS(6, k), tail = ExS(8, k);
 
-                if (exClockPill != null)
-                    exClockPill.Bounds = new Rectangle(clockX, ExS(8, k), ExClockWidth(k), ExS(66, k));
+                // Fit in stages: normal -> compact cards -> compact chips -> shorter VALIDITY wording.
+                int x0 = colX, lead = ExS(46, k), infoWant = 0;
+                int[,] stages = { { 0, 0, 0 }, { 1, 0, 0 }, { 1, 1, 0 }, { 1, 1, 1 }, { 1, 1, 2 }, { 1, 1, 3 } };
+                for (int st = 0; st < stages.GetLength(0); st++)
+                {
+                    exCardCompact = stages[st, 0] == 1;
+                    exChipCompact = stages[st, 1] == 1;
+                    exValLevel = stages[st, 2];
+                    lead = exChipCompact ? ExS(40, k) : ExS(46, k);
 
-                // Clock sits on the LEFT (right after the brand); user info is right-aligned just before power/close.
-                int minInfoX = clockX + (exClockPill != null ? exClockPill.Width : 0) + ExS(18, k);
+                    x0 = ExLayoutTopCards(k, colX, topY, topH);
+                    infoWant = lead + tail;
+                    int cnt = 0;
+                    foreach (Panel cp in chips) if (cp != null) { infoWant += ExChipW(cp); cnt++; }
+                    if (cnt > 1) infoWant += (cnt - 1) * chipGap;
+                    if (infoEnd - infoWant >= x0) break;
+                }
 
                 if (exInfo != null)
                 {
-                    Panel[] chips = { exChId, exChVal, exChVer, exChPay };
-                    int lead = ExS(46, k), chipGap = ExS(7, k), tail = ExS(9, k);
-                    int infoEnd = infoRight - ExS(14, k);
+                    int avail = Math.Max(0, infoEnd - x0);
+                    int infoW = Math.Min(infoWant, avail);
+                    int infoX = infoEnd - infoW;
 
-                    // pick the most detailed VALIDITY wording that still fits (full words -> Yrs/Mos -> D/h/m/s -> no secs)
-                    int infoWant = 0;
-                    for (exValLevel = 0; exValLevel <= 3; exValLevel++)
+                    // widths: if still short, the USER ID chip gives up space first, then VALIDITY;
+                    // VERSION and PAYMENT always keep their full width (PAID badge stays visible).
+                    int[] cw = new int[chips.Length];
+                    for (int i = 0; i < chips.Length; i++) cw[i] = chips[i] != null ? ExChipW(chips[i]) : 0;
+                    int deficit = infoWant - infoW;
+                    int[] giveOrder = { 0, 1 };
+                    foreach (int gi in giveOrder)
                     {
-                        infoWant = lead + tail;
-                        int cnt = 0;
-                        foreach (Panel cp in chips) if (cp != null) { infoWant += ExChipW(cp); cnt++; }
-                        if (cnt > 1) infoWant += (cnt - 1) * chipGap;
-                        if (infoEnd - infoWant >= minInfoX) break;
+                        if (deficit <= 0 || chips[gi] == null) continue;
+                        int can = Math.Max(0, cw[gi] - ExS(70, k));
+                        int take = Math.Min(can, deficit);
+                        cw[gi] -= take;
+                        deficit -= take;
                     }
-                    if (exValLevel > 3) exValLevel = 3;
-
-                    int infoX = Math.Max(minInfoX, infoEnd - infoWant);
-                    int maxRel = Math.Max(ExS(160, k), infoEnd - infoX);
 
                     int cxp = lead;
-                    int chipTop = ExS(7, k);
                     int chipH = ExS(52, k);
-                    foreach (Panel cp in chips)
+                    int chipTop = (topH - chipH) / 2;
+                    for (int i = 0; i < chips.Length; i++)
                     {
+                        Panel cp = chips[i];
                         if (cp == null) continue;
-                        int cwp = ExChipW(cp);
-                        if (cxp + cwp > maxRel - tail)
-                            cwp = Math.Max(ExS(52, k), maxRel - tail - cxp);
-                        cp.Bounds = new Rectangle(cxp, chipTop, cwp, chipH);
+                        cp.Bounds = new Rectangle(cxp, chipTop, cw[i], chipH);
                         cp.Region = null;   // smooth AA corners are painted; no jagged Region
-                        cxp += cwp + chipGap;
+                        cp.Invalidate();
+                        cxp += cw[i] + chipGap;
                     }
-
-                    int infoW = Math.Min(cxp - chipGap + tail, maxRel);
-                    exInfo.Bounds = new Rectangle(infoX, ExS(8, k), Math.Max(ExS(160, k), infoW), ExS(66, k));
+                    exInfo.Bounds = new Rectangle(infoX, topY, infoW, topH);
+                    exInfo.Invalidate();
                 }
 
                 foreach (Control c in exCanvas.Controls)
                 {
                     if (!(c.Tag is object[] t)) continue;
                     int kind = (int)t[1];
-                    if (kind == 1) c.Bounds = new Rectangle(userX, topY, userW, btnH);
-                    if (kind == 2) c.Bounds = new Rectangle(powerX, topY, closeW, btnH);
-                    if (kind == 3) c.Bounds = new Rectangle(closeX, topY, closeW, btnH);
+                    if (kind == 1) c.Bounds = new Rectangle(userX, btnY, userW, btnH);
+                    if (kind == 2) c.Bounds = new Rectangle(powerX, btnY, closeW, btnH);
+                    if (kind == 3) c.Bounds = new Rectangle(closeX, btnY, closeW, btnH);
                 }
 
                 int n = exNav.Count;
                 if (n > 0)
                 {
-                    int startX = ExS(16, k) + ExS(150, k) + ExS(14, k) + (exModeBox != null ? exModeBox.Width : 0) + ExS(16, k);
+                    int startX = colX;
                     int g2 = ExS(8, k);
-                    int minW = ExS(140, k);
-                    int avail = Math.Max(n * minW, W - startX - ExS(16, k));
-                    int bw = Math.Max(minW, (avail - (n - 1) * g2) / n);
+                    int avail = W - startX - ExS(14, k);
+                    int bw = Math.Max(ExS(60, k), (avail - (n - 1) * g2) / n);
                     int x = startX;
                     foreach (Control b in exNav)
                     {
@@ -997,81 +984,427 @@ namespace APP_FRAMEWORK
                 int h = exCanvas.Height;
                 if (w < 12 || h < 12) return;
 
-                // Corner area: same colour as the border, so the window's own (Region) staircase
+                // Corner area: same colour as the outer border, so the window's own (Region) staircase
                 // blends into the anti-aliased outline drawn below instead of showing steps.
-                using (SolidBrush bg = new SolidBrush(ExEdge))
+                using (SolidBrush bg = new SolidBrush(ExGlowEdge))
                     g.FillRectangle(bg, new Rectangle(0, 0, w, h));
 
-                Rectangle r = new Rectangle(0, 0, w - 1, h - 1);
                 int rad = ExS(16, k);
 
-                // light body: white -> soft blue
-                using (GraphicsPath path = ExRounded(r, rad))
+                // light lavender / white body
+                using (GraphicsPath path = ExRoundF(new RectangleF(0.5f, 0.5f, w - 1.5f, h - 1.5f), rad))
                 {
-                    using (LinearGradientBrush lb = new LinearGradientBrush(r, ExBgA, ExBgB, 0f))
+                    using (LinearGradientBrush lb = new LinearGradientBrush(new Rectangle(0, 0, w, h), Color.White, Color.White, 0f))
                     {
                         ColorBlend cbg = new ColorBlend();
-                        cbg.Positions = new[] { 0f, 0.45f, 1f };
-                        cbg.Colors = new[] { ExBgA, Color.FromArgb(240, 245, 253), ExBgB };
+                        cbg.Positions = new[] { 0f, 0.5f, 1f };
+                        cbg.Colors = new[] { Color.FromArgb(247, 245, 255), Color.FromArgb(252, 251, 255), Color.FromArgb(238, 236, 253) };
                         lb.InterpolationColors = cbg;
                         g.FillPath(lb, path);
                     }
-
                     Region old = g.Clip;
                     g.SetClip(path, CombineMode.Intersect);
-                    // warm bhagwa glow behind the brand
-                    using (GraphicsPath gp = new GraphicsPath())
-                    {
-                        gp.AddEllipse(-ExS(120, k), -ExS(110, k), ExS(520, k), ExS(260, k));
-                        using (PathGradientBrush pg = new PathGradientBrush(gp))
-                        {
-                            pg.CenterColor = Color.FromArgb(46, ExSaffron);
-                            pg.SurroundColors = new[] { Color.FromArgb(0, ExSaffron) };
-                            g.FillPath(pg, gp);
-                        }
-                    }
-                    // soft top sheen
-                    using (LinearGradientBrush sh = new LinearGradientBrush(new Rectangle(0, 0, w, ExS(80, k)),
-                        Color.FromArgb(120, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
-                        g.FillRectangle(sh, 0, 0, w, ExS(80, k));
-                    // bhagwa top edge
-                    using (LinearGradientBrush tb = new LinearGradientBrush(new Rectangle(0, 0, w, 3), ExSaffronD, ExSaffronL, 0f))
-                        g.FillRectangle(tb, 0, 0, w, ExS(3, k));
+                    using (LinearGradientBrush sh = new LinearGradientBrush(new Rectangle(0, 0, w, Math.Max(2, h / 2)),
+                        Color.FromArgb(150, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f))
+                        g.FillRectangle(sh, 0, 0, w, h / 2);
                     g.Clip = old;
                 }
 
-                // anti-aliased outline exactly on the window edge (masks the Region stair-steps)
+                // glowing blue / white rounded outer border
+                using (GraphicsPath bp = ExRoundF(new RectangleF(1f, 1f, w - 2.5f, h - 2.5f), rad))
+                using (Pen glow = new Pen(Color.FromArgb(150, 125, 170, 255), 2.6f))
+                    g.DrawPath(glow, bp);
                 using (GraphicsPath bp = ExRoundF(new RectangleF(0.5f, 0.5f, w - 1.5f, h - 1.5f), rad))
-                using (Pen outer = new Pen(ExEdge, 1.6f))
+                using (Pen outer = new Pen(ExGlowEdge, 1.2f))
                     g.DrawPath(outer, bp);
-                using (GraphicsPath ip = ExRoundF(new RectangleF(2f, 2f, w - 4.5f, h - 4.5f), Math.Max(4, rad - 2)))
-                using (Pen inner = new Pen(Color.FromArgb(200, 255, 255, 255), 1f))
+                using (GraphicsPath ip = ExRoundF(new RectangleF(3f, 3f, w - 6.5f, h - 6.5f), Math.Max(4, rad - 3)))
+                using (Pen inner = new Pen(Color.FromArgb(230, 255, 255, 255), 1.2f))
                     g.DrawPath(inner, ip);
 
-                Font fe = ExCached("Segoe UI", 27f, FontStyle.Bold | FontStyle.Italic, k);
-                TextRenderer.DrawText(g, "EXPRESS", fe,
-                    new Rectangle(ExS(82, k), ExS(13, k), ExS(220, k), ExS(36, k)), ExInk,
-                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoClipping);
+                ExPaintBrand(g, exBrandRect, k);
+            }
+            catch { }
+        }
 
-                Font fs = ExCached("Segoe UI Semibold", 10.5f, FontStyle.Bold, k);
-                TextRenderer.DrawText(g, "PREMIUM  TATKAL  SOFTWARE", fs,
-                    new Rectangle(ExS(84, k), ExS(51, k), ExS(230, k), ExS(16, k)), ExSaffronD,
-                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoClipping);
+        // ---- left brand panel: pure black (sampled from the logo), glowing blue border, E icon (~70% height),
+        //      "EXPRESS" to the right of the icon, vertically centred ----
 
-                // divider: bhagwa fading out to both sides
-                Rectangle dv = new Rectangle(ExS(16, k), ExS(79, k), w - ExS(32, k), 1);
-                using (LinearGradientBrush db = new LinearGradientBrush(new Rectangle(dv.X, dv.Y, dv.Width, 2),
-                    Color.FromArgb(0, ExSaffron), Color.FromArgb(0, ExSaffron), 0f))
+        private Rectangle exBrandRect;
+        private static readonly Color ExGlowEdge = Color.FromArgb(150, 180, 245);
+        private static readonly Color ExBrandDefault = Color.FromArgb(0, 0, 0);
+        private float exBrandK = -1f;
+        private int exBrandW;
+        private Image exBrandImgSeen;
+        private Color exBrandBg = ExBrandDefault;
+        private Image exLogoInfoImg;
+        private float[] exLogoInfo;
+        private float[] exLogoOrangeRow;   // per analysed row: rightmost swoosh pixel (normalised x), -1 = none
+        private float[] exLogoSilverRow;   // per analysed row: rightmost silver/neutral mark pixel, -1 = none
+
+        private Image ExBrandImage()
+        {
+            Image img = exLogo != null ? exLogo.Tag as Image : null;
+            if (img == null) { try { img = BrandLogo.Get(); } catch { img = null; } }
+            return img;
+        }
+
+        // Panel colour = the logo's own background (sampled just inside its edges), so the logo square disappears.
+        private Color ExBrandBg()
+        {
+            Image img = ExBrandImage();
+            if (ReferenceEquals(img, exBrandImgSeen)) return exBrandBg;
+            exBrandImgSeen = img;
+            exBrandBg = ExBrandDefault;
+            Bitmap bmp = img as Bitmap;
+            if (bmp == null) return exBrandBg;
+            try
+            {
+                int w = bmp.Width, h = bmp.Height;
+                Point[] pts =
                 {
-                    ColorBlend cb = new ColorBlend();
-                    cb.Positions = new[] { 0f, 0.25f, 0.75f, 1f };
-                    cb.Colors = new[] { Color.FromArgb(190, ExSaffron), Color.FromArgb(110, ExEdge),
-                                        Color.FromArgb(80, ExEdge), Color.FromArgb(0, ExEdge) };
-                    db.InterpolationColors = cb;
-                    g.FillRectangle(db, dv);
+                    new Point(w / 2, Math.Max(0, h / 40)), new Point(Math.Max(0, w / 40), h / 2),
+                    new Point(w - 1 - w / 40, h / 2), new Point(w / 2, h - 1 - h / 40),
+                    new Point(w / 40, h / 40), new Point(w - 1 - w / 40, h - 1 - h / 40)
+                };
+                int r = 0, gg = 0, b = 0, n = 0;
+                foreach (Point p in pts)
+                {
+                    Color c = bmp.GetPixel(p.X, p.Y);
+                    if (c.A < 200) continue;
+                    if (c.R + c.G + c.B > 3 * 90) continue;      // only dark background pixels count
+                    r += c.R; gg += c.G; b += c.B; n++;
+                }
+                if (n > 0) exBrandBg = Color.FromArgb(r / n, gg / n, b / n);
+            }
+            catch { }
+            return exBrandBg;
+        }
+
+        // Analyse the logo once: visible-mark bounds and the bhagwa swoosh end point (normalised 0..1).
+        // { markL, markT, markR, markB, swooshX, swooshY }  (swooshX < 0 = not found)
+        private float[] ExLogoAnalyze()
+        {
+            Image img = ExBrandImage();
+            if (exLogoInfo != null && ReferenceEquals(img, exLogoInfoImg)) return exLogoInfo;
+            exLogoInfoImg = img;
+            exLogoInfo = new float[] { 0f, 0f, 1f, 1f, -1f, -1f };
+            if (img == null || img.Width < 4 || img.Height < 4) return exLogoInfo;
+            try
+            {
+                int sw = 200, sh = Math.Max(8, (int)Math.Round(200.0 * img.Height / img.Width));
+                Color bg = ExBrandBg();
+                using (Bitmap s = new Bitmap(sw, sh))
+                {
+                    using (Graphics g = Graphics.FromImage(s))
+                    {
+                        g.Clear(bg);
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                        g.DrawImage(img, new Rectangle(0, 0, sw, sh));
+                    }
+                    int l = sw, t = sh, r = -1, b = -1;
+                    for (int y = 0; y < sh; y++)
+                        for (int x = 0; x < sw; x++)
+                        {
+                            Color c = s.GetPixel(x, y);
+                            if (Math.Abs(c.R - bg.R) + Math.Abs(c.G - bg.G) + Math.Abs(c.B - bg.B) < 70) continue;
+                            if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+                        }
+                    if (r < l || b < t) return exLogoInfo;
+
+                    // per-row rightmost bhagwa (swoosh) pixel and rightmost other visible (silver E) pixel, normalised x
+                    exLogoOrangeRow = new float[sh];
+                    exLogoSilverRow = new float[sh];
+                    for (int y = 0; y < sh; y++)
+                    {
+                        exLogoOrangeRow[y] = -1f; exLogoSilverRow[y] = -1f;
+                        for (int x = sw - 1; x >= 0; x--)
+                        {
+                            Color c = s.GetPixel(x, y);
+                            if (Math.Abs(c.R - bg.R) + Math.Abs(c.G - bg.G) + Math.Abs(c.B - bg.B) < 70) continue;
+                            float hue = c.GetHue(), sat = c.GetSaturation(), lig = c.GetBrightness();
+                            bool orange = hue >= 10f && hue <= 50f && sat >= 0.45f && lig >= 0.25f && lig <= 0.88f;
+                            float nx = (x + 1f) / sw;
+                            if (orange) { if (exLogoOrangeRow[y] < 0f) exLogoOrangeRow[y] = nx; }
+                            else if (sat < 0.30f) { if (exLogoSilverRow[y] < 0f) exLogoSilverRow[y] = nx; }
+                            if (exLogoOrangeRow[y] >= 0f && exLogoSilverRow[y] >= 0f) break;
+                        }
+                    }
+
+                    int mid = (t + b) / 2, bx = -1; float sy = 0; int sn = 0;
+                    for (int x = r; x >= l && bx < 0; x--)
+                        for (int y = mid; y <= b; y++)
+                        {
+                            Color c = s.GetPixel(x, y);
+                            float hue = c.GetHue(), sat = c.GetSaturation(), lig = c.GetBrightness();
+                            if (hue < 15f || hue > 45f || sat < 0.55f || lig < 0.30f || lig > 0.85f) continue;
+                            bx = x; sy += y; sn++;
+                        }
+                    exLogoInfo = new float[]
+                    {
+                        (float)l / sw, (float)t / sh, (float)(r + 1) / sw, (float)(b + 1) / sh,
+                        bx < 0 ? -1f : (bx + 0.5f) / sw, sn == 0 ? -1f : (sy / sn + 0.5f) / sh
+                    };
                 }
             }
             catch { }
+            return exLogoInfo;
+        }
+
+        private int ExBrandPanelH(float k) { return ExS(64, k) + ExS(6, k) + ExS(44, k); }
+
+        private static RectangleF ExBrandTextBounds(float em)
+        {
+            using (GraphicsPath gp = new GraphicsPath())
+            using (FontFamily ff = new FontFamily("Segoe UI"))
+            {
+                gp.AddString("EXPRESS", ff, (int)(FontStyle.Bold | FontStyle.Italic), em, PointF.Empty, StringFormat.GenericTypographic);
+                return gp.GetBounds();
+            }
+        }
+
+        // Geometry of icon + wordmark inside a panel of height panelH (panel-local coordinates).
+        // scale < 1 shrinks everything together when the panel is narrower than planned.
+        private void ExBrandGeo(float k, int panelH, float scale, out RectangleF imgRect, out float em,
+            out PointF textOrigin, out float width)
+        {
+            Image img = ExBrandImage();
+            float[] li = ExLogoAnalyze();
+            float iw = img != null ? img.Width : 1f, ih = img != null ? img.Height : 1f;
+
+            float markH = panelH * 0.70f * scale;                              // visible E mark ~70% of panel height
+            float markHpx = Math.Max(1f, (li[3] - li[1]) * ih);
+            float s = markH / markHpx;
+            float padL = ExS(12, k) * scale;
+            float ix = padL - li[0] * iw * s;
+            float iy = (panelH - markH) / 2f - li[1] * ih * s;
+            imgRect = new RectangleF((float)Math.Round(ix), (float)Math.Round(iy), (float)Math.Round(iw * s), (float)Math.Round(ih * s));
+            float markRight = imgRect.X + li[2] * iw * s;
+
+            // wordmark cap height ~37% of the panel height (EXPRESS has no descenders: bounds height = cap height)
+            float capH = panelH * 0.37f * scale;
+            float h100 = ExBrandTextBounds(100f).Height;
+            em = (float)Math.Round(100f * capH / Math.Max(1f, h100));
+            RectangleF tb = ExBrandTextBounds(em);
+
+            // vertically centred; the first letter just touches the right edge of the bhagwa swoosh ring
+            // within the text's own band (1.5px past it), never over the silver E mark
+            float bottom = (panelH + tb.Height) / 2f;
+            float left = markRight + ExS(8, k) * scale;                       // fallback: clear of the whole mark
+            if (exLogoOrangeRow != null && exLogoOrangeRow.Length > 0)
+            {
+                int rows = exLogoOrangeRow.Length;
+                float bandTop = bottom - tb.Height, bandBot = bottom;
+                int r0 = Math.Max(0, (int)Math.Floor((bandTop - imgRect.Y) / imgRect.Height * rows));
+                int r1 = Math.Min(rows - 1, (int)Math.Ceiling((bandBot - imgRect.Y) / imgRect.Height * rows));
+                float orR = -1f, silR = -1f;
+                for (int y = r0; y <= r1; y++)
+                {
+                    orR = Math.Max(orR, exLogoOrangeRow[y]);
+                    silR = Math.Max(silR, exLogoSilverRow[y]);
+                }
+                if (orR < 0f)                                                  // no swoosh in the band: use it overall
+                    foreach (float v in exLogoOrangeRow) orR = Math.Max(orR, v);
+                if (orR >= 0f)
+                {
+                    float touch = imgRect.X + orR * imgRect.Width + 1.5f;
+                    float clearE = silR >= 0f ? imgRect.X + silR * imgRect.Width + ExS(3, k) * scale : 0f;
+                    left = Math.Max(touch, clearE);
+                }
+            }
+
+            textOrigin = new PointF((float)Math.Round(left - tb.X), (float)Math.Round(bottom - tb.Bottom));
+            width = (float)Math.Ceiling(Math.Max(markRight, left + tb.Width) + ExS(14, k) * scale);
+        }
+
+        private int ExBrandWidth(float k)
+        {
+            if (exBrandK == k && exBrandW > 0) return exBrandW;
+            RectangleF ir; float em, w; PointF to;
+            ExBrandGeo(k, ExBrandPanelH(k), 1f, out ir, out em, out to, out w);
+            exBrandW = (int)w;
+            exBrandK = k;
+            return exBrandW;
+        }
+
+        private void ExPaintBrand(Graphics g, Rectangle br, float k)
+        {
+            if (br.Width < 20 || br.Height < 20) return;
+            int rad = ExS(14, k);
+            RectangleF rf = new RectangleF(br.X + 0.5f, br.Y + 0.5f, br.Width - 1f, br.Height - 1f);
+            Color bgc = ExBrandBg();
+
+            // soft drop shadow
+            using (GraphicsPath sp = ExRoundF(new RectangleF(rf.X, rf.Y + 2.5f, rf.Width, rf.Height), rad))
+            using (SolidBrush sb = new SolidBrush(Color.FromArgb(55, 30, 40, 110)))
+                g.FillPath(sb, sp);
+
+            RectangleF ir; float em, w; PointF to;
+            ExBrandGeo(k, br.Height, 1f, out ir, out em, out to, out w);
+            if (w > br.Width + 1)
+                ExBrandGeo(k, br.Height, br.Width / w, out ir, out em, out to, out w);
+            ir.Offset(br.X, br.Y);
+            to = new PointF(to.X + br.X, to.Y + br.Y);
+
+            using (GraphicsPath p = ExRoundF(rf, rad))
+            {
+                // body: flat, exactly the logo's own background colour (pure black for the Express PNG)
+                using (SolidBrush b = new SolidBrush(bgc))
+                    g.FillPath(b, p);
+
+                Region old = g.Clip;
+                g.SetClip(p, CombineMode.Intersect);
+
+                // BIG E icon (aspect kept, high-quality), its black padding melts into the panel
+                Image img = ExBrandImage();
+                if (img != null)
+                {
+                    InterpolationMode im = g.InterpolationMode;
+                    PixelOffsetMode pm = g.PixelOffsetMode;
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.DrawImage(img, ir);
+                    g.InterpolationMode = im;
+                    g.PixelOffsetMode = pm;
+                }
+
+                using (GraphicsPath ig = ExRoundF(RectangleF.Inflate(rf, -2.5f, -2.5f), Math.Max(4, rad - 2)))
+                using (Pen ip = new Pen(Color.FromArgb(55, 96, 165, 250), 2f))
+                    g.DrawPath(ip, ig);
+                g.Clip = old;
+
+                // glowing bright-blue rounded border
+                using (Pen glow = new Pen(Color.FromArgb(70, 147, 197, 253), 3.2f))
+                    g.DrawPath(glow, p);
+                using (Pen pen = new Pen(Color.FromArgb(96, 165, 250), 1.5f))
+                    g.DrawPath(pen, p);
+            }
+
+            // "EXPRESS" in logo-matching metallic silver: glow (behind) -> 3D depth -> opaque face -> thin dark outline
+            SmoothingMode sm = g.SmoothingMode;
+            PixelOffsetMode pom = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            using (GraphicsPath tp = new GraphicsPath())
+            using (FontFamily ff = new FontFamily("Segoe UI"))
+            {
+                tp.AddString("EXPRESS", ff, (int)(FontStyle.Bold | FontStyle.Italic), em, to, StringFormat.GenericTypographic);
+                RectangleF b = tp.GetBounds();
+                float d = Math.Max(1f, (float)Math.Round(em / 28f));
+
+                using (Pen g1 = new Pen(Color.FromArgb(24, 226, 232, 240), Math.Max(4f, em / 7f)) { LineJoin = LineJoin.Round })
+                    g.DrawPath(g1, tp);
+
+                // subtle 3D extrusion: stacked darker copies down-right, strictly behind the face
+                for (int i = (int)(d * 2); i >= 1; i--)
+                    using (GraphicsPath ep = (GraphicsPath)tp.Clone())
+                    using (Matrix m = new Matrix())
+                    {
+                        m.Translate(i * 0.6f, i);
+                        ep.Transform(m);
+                        using (SolidBrush eb = new SolidBrush(i == (int)(d * 2) ? Color.FromArgb(40, 42, 48) : Color.FromArgb(92, 96, 106)))
+                            g.FillPath(eb, ep);
+                    }
+
+                using (LinearGradientBrush chrome = new LinearGradientBrush(new RectangleF(b.X, b.Y - 1, b.Width, b.Height + 2), Color.White, Color.White, 90f))
+                {
+                    ColorBlend cb = new ColorBlend();
+                    cb.Positions = new[] { 0f, 0.32f, 0.52f, 0.62f, 0.86f, 1f };   // metallic silver like the logo's chrome "E"
+                    cb.Colors = new[] { Color.White, Color.FromArgb(228, 231, 237), Color.FromArgb(170, 175, 184), Color.FromArgb(146, 151, 161), Color.FromArgb(206, 210, 218), Color.FromArgb(232, 234, 239) };
+                    chrome.InterpolationColors = cb;
+                    g.FillPath(chrome, tp);
+                }
+                using (Pen ol = new Pen(Color.FromArgb(230, 52, 56, 66), Math.Max(1f, em / 40f)) { LineJoin = LineJoin.Round })
+                    g.DrawPath(ol, tp);
+            }
+            g.SmoothingMode = sm;
+            g.PixelOffsetMode = pom;
+        }
+
+        private bool exCardCompact;   // layout stage: narrower Vedio / Booking cards
+        private bool exChipCompact;   // layout stage: tighter user-info chips
+
+        // Lays out clock + "Vedio Mode" card + "BOOKING MODE" card from colX; returns the x after them.
+        private int ExLayoutTopCards(float k, int colX, int topY, int topH)
+        {
+            int x0 = colX;
+            int g = exCardCompact ? ExS(6, k) : ExS(8, k);
+
+            if (exClockPill != null)
+            {
+                exClockPill.Bounds = new Rectangle(x0, topY, ExClockWidth(k), topH);
+                x0 = exClockPill.Right + g;
+            }
+
+            // "Vedio Mode" card: label on top, toggle below
+            if (exSwitchRow.Count > 0)
+            {
+                Panel vr = exSwitchRow[0];
+                int cw = ExCardW(exSwitchMap.ContainsKey(vr) ? exSwitchMap[vr].Text : "Vedio Mode", k);
+                vr.Bounds = new Rectangle(x0, topY, cw, topH);
+                if (vr.BackColor != Color.Transparent) vr.BackColor = Color.Transparent;
+                if (vr.Controls.Count > 0)
+                {
+                    Control tr = vr.Controls[0];
+                    tr.Size = new Size(ExS(44, k), ExS(24, k));
+                    tr.Location = new Point((cw - tr.Width) / 2, ExS(30, k));
+                    if (tr.BackColor != Color.Transparent) tr.BackColor = Color.Transparent;
+                }
+                vr.Invalidate();
+                x0 = vr.Right + g;
+            }
+
+            // "BOOKING MODE" card in the same style
+            if (exModeBox != null)
+            {
+                int rows = Math.Max(1, exSwitchRow.Count - 1);
+                int boxW = Math.Max(ExCardW("BOOKING MODE", k), ExS(16, k) + rows * ExS(52, k));
+                exModeBox.Bounds = new Rectangle(x0, topY, boxW, topH);
+                int rowsW = rows * ExS(52, k) - ExS(8, k);
+                int ox = Math.Max(ExS(6, k), (boxW - rowsW) / 2);
+                for (int i = 1; i < exSwitchRow.Count; i++)
+                {
+                    Panel r = exSwitchRow[i];
+                    r.Bounds = new Rectangle(ox + (i - 1) * ExS(52, k), ExS(30, k), ExS(44, k), ExS(24, k));
+                    if (r.BackColor != Color.Transparent) r.BackColor = Color.Transparent;
+                    if (r.Controls.Count > 0)
+                    {
+                        if (r.Controls[0].BackColor != Color.Transparent) r.Controls[0].BackColor = Color.Transparent;
+                        r.Controls[0].Size = new Size(ExS(44, k), ExS(24, k));
+                        r.Controls[0].Location = new Point(0, 0);
+                    }
+                }
+                exModeBox.Invalidate();
+                x0 = exModeBox.Right + g;
+            }
+            return x0;
+        }
+
+        private int ExChipPadL() { return exChipCompact ? ExS(9, exK) : ExS(12, exK); }
+        private int ExChipPadR() { return exChipCompact ? ExS(6, exK) : ExS(8, exK); }
+
+        // ---- white rounded cards for "Vedio Mode" / "BOOKING MODE" ----
+
+        private int ExCardW(string label, float k)
+        {
+            Font f = ExCached("Segoe UI", exCardCompact ? 10f : 11f, FontStyle.Bold, k);
+            return Math.Max(exCardCompact ? ExS(74, k) : ExS(86, k), TextRenderer.MeasureText(label ?? "", f, Size.Empty, TextFormatFlags.NoPadding).Width + (exCardCompact ? ExS(12, k) : ExS(20, k)));
+        }
+
+        private void ExPaintCard(Graphics g, int w, int h, string label, float k)
+        {
+            int rad = ExS(12, k);
+            using (GraphicsPath sp = ExRoundF(new RectangleF(0.5f, 2f, w - 1.5f, h - 2.5f), rad))
+            using (SolidBrush sb = new SolidBrush(Color.FromArgb(34, 40, 50, 120))) g.FillPath(sb, sp);
+            using (GraphicsPath p = ExRoundF(new RectangleF(0.5f, 0.5f, w - 1.5f, h - 3f), rad))
+            {
+                using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, w, h), Color.White, Color.FromArgb(246, 247, 255), 90f))
+                    g.FillPath(b, p);
+                using (Pen pen = new Pen(Color.FromArgb(205, 212, 240), 1f)) g.DrawPath(pen, p);
+            }
+            Font f = ExCached("Segoe UI", exCardCompact ? 10f : 11f, FontStyle.Bold, k);
+            TextRenderer.DrawText(g, label ?? "", f, new Rectangle(0, ExS(7, k), w, ExS(18, k)), ExInk,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
         }
 
         private void ExLogoPaint(object sender, PaintEventArgs e)
@@ -1105,9 +1438,16 @@ namespace APP_FRAMEWORK
                 }
                 else
                 {
-                    Font f = ExCached("Segoe UI Black", 26f, FontStyle.Bold, exK);
-                    TextRenderer.DrawText(g, "E", f, r, ExSaffronD,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    if (BrandLogo.Get() != null)
+                    {
+                        BrandLogo.Draw(g, r);
+                    }
+                    else
+                    {
+                        Font f = ExCached("Segoe UI Black", 26f, FontStyle.Bold, exK);
+                        TextRenderer.DrawText(g, "E", f, r, ExSaffronD,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    }
                 }
             }
             catch { }
@@ -1122,18 +1462,8 @@ namespace APP_FRAMEWORK
                 Rectangle r = new Rectangle(0, 0, exModeBox.Width - 1, exModeBox.Height - 1);
                 if (r.Width < 4 || r.Height < 4) return;
 
-                using (GraphicsPath sp = ExRoundF(new RectangleF(0.5f, 2f, r.Width - 1f, r.Height - 2f), ExS(12, exK)))
-                using (SolidBrush sb = new SolidBrush(Color.FromArgb(34, 30, 64, 120))) g.FillPath(sb, sp);
-                using (GraphicsPath p = ExRoundF(new RectangleF(0.5f, 0.5f, r.Width - 1f, r.Height - 2f), ExS(12, exK)))
-                {
-                    using (SolidBrush b = new SolidBrush(ExBoxBg)) g.FillPath(b, p);
-                    using (Pen pen = new Pen(Color.FromArgb(170, ExSaffron), 1.2f)) g.DrawPath(pen, p);
-                }
-
-                Font f = ExCached("Segoe UI", 10f, FontStyle.Bold, exK);
-                TextRenderer.DrawText(g, "BOOKING MODE", f,
-                    new Rectangle(ExS(12, exK), ExS(4, exK), r.Width - ExS(16, exK), ExS(14, exK)), ExSaffronD,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                // white card: label on top, toggle(s) below (same style as the "Vedio Mode" card)
+                ExPaintCard(g, exModeBox.Width, exModeBox.Height, "BOOKING MODE", exK);
             }
             catch { }
         }
@@ -1387,7 +1717,7 @@ namespace APP_FRAMEWORK
                 : TextRenderer.MeasureText(val, fv, Size.Empty, TextFormatFlags.NoPadding).Width;
             // VALIDITY uses the two-line human format; its width is reserved with "8" digits so the tick never jitters
             if (cap == "VALIDITY") return ExValidityW(val, exValLevel);
-            return Math.Max(capW, valW) + ExS(24, exK);
+            return Math.Max(capW, valW) + ExChipPadL() + ExChipPadR();
         }
 
         private void ExInfoChipPaint(object sender, PaintEventArgs e)
@@ -1431,7 +1761,7 @@ namespace APP_FRAMEWORK
 
                 if (validity) { ExPaintValidity(g, p, val); return; }
 
-                int pad = ExS(12, k);
+                int pad = ExChipPadL();
                 int icon = cap == "USER ID" ? 1 : validity ? 12 : cap == "VERSION" ? 13 : 14;
                 Color capCol = validity ? Color.FromArgb(255, 241, 222) : ExMuted;
                 Rectangle ir = new Rectangle(pad, ExS(8, k), ExS(13, k), ExS(13, k));
@@ -1629,7 +1959,7 @@ namespace APP_FRAMEWORK
         {
             Font fc = ExCached("Segoe UI", 10f, FontStyle.Bold, exK);
             int w = ExS(17, exK) + TextRenderer.MeasureText(ExValCaption, fc, Size.Empty, TextFormatFlags.NoPadding).Width;
-            string till = level <= 1 ? ExValidityTill(val) : null;
+            string till = level <= 0 ? ExValidityTill(val) : null;
             if (till != null)
                 w += ExS(14, exK) + TextRenderer.MeasureText(System.Text.RegularExpressions.Regex.Replace(till, "[0-9]", "8"),
                     ExCached("Segoe UI Semibold", 10f, FontStyle.Regular, exK), Size.Empty, TextFormatFlags.NoPadding).Width;
@@ -1639,7 +1969,7 @@ namespace APP_FRAMEWORK
         private int ExValidityW(string val, int level)
         {
             int lineW = ExTokW(ExValidityLine(val, level, true));
-            return ExS(12, exK) + Math.Max(ExValCapW(val, level), lineW) + ExS(14, exK);
+            return ExChipPadL() + Math.Max(ExValCapW(val, level), lineW) + (exChipCompact ? ExS(9, exK) : ExS(14, exK));
         }
 
         private void ExPaintValidity(Graphics g, Panel p, string val)
@@ -1652,7 +1982,7 @@ namespace APP_FRAMEWORK
             g.ResetClip();
             g.ResetTransform();
 
-            int pad = ExS(12, k);
+            int pad = ExChipPadL();
 
             // caption row (same position as USER ID / VERSION / PAYMENT)
             ExIcon(g, new Rectangle(pad, ExS(8, k), ExS(13, k), ExS(13, k)), 12, Color.White, k);
@@ -1661,7 +1991,7 @@ namespace APP_FRAMEWORK
             TextRenderer.DrawText(g, ExValCaption, fc, new Rectangle(pad + ExS(17, k), ExS(6, k), capW + 4, ExS(17, k)),
                 Color.FromArgb(255, 241, 222), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
 
-            string till = level <= 1 ? ExValidityTill(val) : null;
+            string till = level <= 0 ? ExValidityTill(val) : null;
             if (till != null)
             {
                 Font ft = ExCached("Segoe UI Semibold", 10f, FontStyle.Regular, k);
@@ -1707,10 +2037,9 @@ namespace APP_FRAMEWORK
                 if (!exSwitchMap.TryGetValue(row, out cb)) return;
                 if (exBookIndex.ContainsKey(row)) return;
 
-                Font f = ExCached("Segoe UI Semibold", 13f, FontStyle.Bold, exK);
-                TextRenderer.DrawText(e.Graphics, cb.Text, f,
-                    new Rectangle(0, 0, ExS(96, exK), row.Height), ExInk,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                // "Vedio Mode" white card: label on top, toggle below
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                ExPaintCard(e.Graphics, row.Width, row.Height, cb.Text, exK);
             }
             catch { }
         }
@@ -1770,7 +2099,7 @@ namespace APP_FRAMEWORK
                 if (meta == null) return;
 
                 float k = exK;
-                string text = (string)meta[0];
+                string text = ((string)meta[0]).Replace("_", " ");   // display only: "PROCESS TICKET"
                 int kind = (int)meta[1];
                 Color accent = (Color)meta[2];
                 int icon = (int)meta[3];
@@ -2047,4 +2376,4 @@ namespace APP_FRAMEWORK
             }
         }
     }
-}
+}

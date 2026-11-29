@@ -715,6 +715,11 @@ internal class TCntrl : UserControl
         _bnBrandLogoTried = true;
         try
         {
+            if (BrandLogo.Get() != null)
+            {
+                _bnBrandLogo = BrandLogo.Get();
+                return _bnBrandLogo;
+            }
             string[] paths =
             {
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "express-logo.png"),

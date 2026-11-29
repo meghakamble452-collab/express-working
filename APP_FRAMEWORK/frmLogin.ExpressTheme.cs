@@ -42,18 +42,23 @@ namespace APP_FRAMEWORK
         private int exDragX, exDragY;
 
         // ---- layout (96 dpi units; everything is multiplied by exK on high-dpi) ----
-        private const int BASE_W = 340;
-        private const int BASE_H = 291;   // +1 with the header so the corner close badge fits its band
+        private const int BASE_W = 390;
+        private const int BASE_H = 250;   // fixed: header 39 + 7 + card 197 + 7 (the updater uses the same size)
         private const int HEAD_H = 39;    // 36px band (30px badge + 3px margins) + 3px underline
         private const int CORNER = 14;
         private const int BTN_RADIUS = 9;
-        private const int CARD_X = 10, CARD_Y = 49, CARD_W = 320, CARD_H = 232;
+        private const int CARD_X = 7, CARD_Y = 46, CARD_W = 376, CARD_H = 197;
+        // two columns: dark navy brand panel on the left, the form on the right
+        private const int LEFT_W = 164;
+        // brand row in the left panel: logo mark, gap, then the "EXPRESS" wordmark (em size in px)
+        private const int BRAND_LOGO = 56, BRAND_GAP = 3, BRAND_Y = 66;
+        private const float BRAND_EM = 22f;
         // content edges inside the card: x 16 .. 356 (buttons and the field border share them)
-        private const int EDGE_L = 12, EDGE_R = 308;
+        private const int EDGE_L = 176, EDGE_R = 366;
         // panel2 carries a 3px glow margin on the sides and a 9px notch band on top for the floated label
         private const int FIELD_PAD = 3, FIELD_NOTCH = 16;
-        private const int FIELD_X = EDGE_L - FIELD_PAD, FIELD_Y = 62, FIELD_W = EDGE_R - EDGE_L + FIELD_PAD * 2, FIELD_H = 59;
-        private const int FIELD_TEXT_X = 36;
+        private const int FIELD_X = EDGE_L - FIELD_PAD, FIELD_Y = 50, FIELD_W = EDGE_R - EDGE_L + FIELD_PAD * 2, FIELD_H = 59;
+        private const int FIELD_TEXT_X = 30;
         private static readonly Color ExKeyText = Color.FromArgb(214, 96, 4);
 
         private static readonly Color ExBlue = Color.FromArgb(29, 98, 216);
@@ -168,9 +173,16 @@ namespace APP_FRAMEWORK
             exCard.BringToFront();
 
             exBrand = new Panel();
-            exBrand.Location = new Point(EDGE_L, 12);
-            exBrand.Size = new Size(38, 38);
+            // logo mark + "EXPRESS" side by side, centred as one group in the left panel (96-dpi units here;
+            // ExScaleTree scales the logo box later, the wordmark is painted from the logo's right edge)
+            float wordW;
+            using (GraphicsPath wp = ExWordPath(1f)) wordW = wp.GetBounds().Width;
+            int groupW = BRAND_LOGO + BRAND_GAP + (int)Math.Ceiling(wordW);
+            exBrand.Location = new Point(Math.Max(8, (LEFT_W - groupW) / 2), BRAND_Y);
+            exBrand.Size = new Size(BRAND_LOGO, BRAND_LOGO);
             exBrand.BackColor = Color.Transparent;
+            // the logo is now painted directly on the black panel (sized/anchored from the image itself)
+            exBrand.Visible = false;
             ExBuffer(exBrand);
             exBrand.Paint += ExBrandPaint;
             exBrand.Click += (s, e) => ActiveControl = null;
@@ -222,11 +234,11 @@ namespace APP_FRAMEWORK
             txtLogin.BorderStyle = BorderStyle.None;
             txtLogin.BackColor = ExFieldBg;
             txtLogin.ForeColor = ExKeyText;                  // typed key in bhagwa
-            txtLogin.Font = ExF0("Segoe UI Semibold", 8.5F);
+            txtLogin.Font = ExF0("Segoe UI Semibold", 10F);
             // vertically centred inside the painted box (box = FIELD_NOTCH .. FIELD_H - FIELD_PAD)
             int boxMid = (FIELD_NOTCH + (FIELD_H - FIELD_PAD)) / 2;
             txtLogin.Location = new Point(FIELD_TEXT_X, boxMid - txtLogin.PreferredHeight / 2);
-            txtLogin.Size = new Size(FIELD_W - FIELD_TEXT_X - 14, txtLogin.PreferredHeight);
+            txtLogin.Size = new Size(FIELD_W - FIELD_TEXT_X - 6, txtLogin.PreferredHeight);
             txtLogin.TextAlign = HorizontalAlignment.Left;
             txtLogin.HideSelection = false;
             txtLogin.Enter += (s, e) => ExInvalidateField();
@@ -251,15 +263,22 @@ namespace APP_FRAMEWORK
             exFloat.BringToFront();
 
             // ---------------- toggles (mirror the Bunifu switches the logic reads) ----------------
-            exRemember = ExToggle(new Point(EDGE_L, 132), true, ExRememberToggle);
-            exRememberCap = ExLabel("Remember My Key", EDGE_L + 38, 133, ExF0("Segoe UI", 8F), ExInk);
+            exRemember = ExToggle(new Point(EDGE_L, 128), true, ExRememberToggle);
+            exRememberCap = ExLabel("Remember My Key", EDGE_L + 38, 129, ExF0("Segoe UI", 8F), ExInk);
             exRememberCap.Cursor = Cursors.Hand;
             exRememberCap.Click += ExRememberToggle;
 
-            exAuto = ExToggle(new Point(166, 132), true, ExAutoToggle);
-            exAutoCap = ExLabel("Auto Login", 166 + 38, 133, ExF0("Segoe UI", 8F), ExInk);
+            exAuto = ExToggle(new Point(EDGE_L + 142, 128), true, ExAutoToggle);
+            exAutoCap = ExLabel("Auto Login", EDGE_L + 142 + 38, 129, ExF0("Segoe UI", 8F), ExInk);
             exAutoCap.Cursor = Cursors.Hand;
             exAutoCap.Click += ExAutoToggle;
+
+            // Remember / Auto Login are not shown in this layout. Only the painted toggles + captions are
+            // hidden; the real Bunifu switches keep whatever value the settings gave them.
+            exRemember.Visible = false;
+            exRememberCap.Visible = false;
+            exAuto.Visible = false;
+            exAutoCap.Visible = false;
 
             // "Stop IP Block" - kept (object + CheckedChanged logic) but hidden, as before the redesign
             byteNovaRestartOption.Parent = exCard;
@@ -271,8 +290,8 @@ namespace APP_FRAMEWORK
             byteNovaRestartOption.Visible = false;
 
             // ---------------- buttons (same left/right edges as the field) ----------------
-            ExStyleButton(bunifuFlatButton2, new Point(EDGE_L, 164), new Size(92, 34), Color.White, ExExitPaint);
-            ExStyleButton(bunifuFlatButton1, new Point(EDGE_L + 92 + 8, 164), new Size(EDGE_R - (EDGE_L + 92 + 8), 34), ExBlue, ExSubmitPaint);
+            ExStyleButton(bunifuFlatButton2, new Point(EDGE_L, 116), new Size(62, 30), Color.White, ExExitPaint);
+            ExStyleButton(bunifuFlatButton1, new Point(EDGE_L + 62 + 6, 116), new Size(EDGE_R - (EDGE_L + 62 + 6), 30), ExBlue, ExSubmitPaint);
 
             // ---------------- validating overlay ----------------
             if (byteNovaServerLoader != null)
@@ -1192,11 +1211,150 @@ namespace APP_FRAMEWORK
             }
         }
 
+        // Left panel colour = the logo PNG's own background (sampled corner pixel, pure black for the
+        // current logo), so the logo's square background disappears completely.
+        private Color exLogoBg = Color.Empty;
+
+        private Color ExLogoBg()
+        {
+            if (exLogoBg != Color.Empty) return exLogoBg;
+            Color c = Color.Black;
+            try
+            {
+                Bitmap bmp = byteNovaLogoImage as Bitmap;
+                if (bmp != null && bmp.Width > 4 && bmp.Height > 4)
+                {
+                    Color p = bmp.GetPixel(1, 1);
+                    if (p.A == 255) c = Color.FromArgb(p.R, p.G, p.B);
+                }
+            }
+            catch { }
+            exLogoBg = c;
+            return c;
+        }
+
+        // "EXPRESS" as a path at em = BRAND_EM * k, bounds at the origin.
+        private static GraphicsPath ExWordPath(float k)
+        {
+            GraphicsPath word = new GraphicsPath();
+            using (FontFamily ff = new FontFamily("Segoe UI"))
+            {
+                FontStyle st = ff.IsStyleAvailable(FontStyle.Bold | FontStyle.Italic) ? FontStyle.Bold | FontStyle.Italic : FontStyle.Bold;
+                word.AddString("EXPRESS", ff, (int)st, BRAND_EM * k, PointF.Empty, StringFormat.GenericTypographic);
+            }
+            RectangleF b = word.GetBounds();
+            using (Matrix m = new Matrix())
+            {
+                m.Translate(-b.X, -b.Y);
+                word.Transform(m);
+            }
+            return word;
+        }
+
+        // ------------------------------------------------------------------
+        // Logo analysis (once): bounds of the visible mark, the bhagwa swoosh's right end point and
+        // the right-most visible pixel per row - all in image pixels, read from the bitmap itself.
+        // ------------------------------------------------------------------
+        private bool exAnaDone;
+        private Rectangle exMark;            // visible mark (E + swoosh)
+        private Point exSwooshEnd;           // right-most saturated orange pixel in the lower half
+        private int[] exRowRight;            // right-most visible pixel x for each image row (-1 = none)
+
+        private void ExAnalyzeLogo()
+        {
+            if (exAnaDone) return;
+            exAnaDone = true;
+            Bitmap bmp = byteNovaLogoImage as Bitmap;
+            if (bmp == null) return;
+            try
+            {
+                int W = bmp.Width, H = bmp.Height;
+                Rectangle all = new Rectangle(0, 0, W, H);
+                System.Drawing.Imaging.BitmapData bd = bmp.LockBits(all, System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                    System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                int[] px = new int[bd.Stride / 4 * H];
+                Marshal.Copy(bd.Scan0, px, 0, px.Length);
+                int stride = bd.Stride / 4;
+                bmp.UnlockBits(bd);
+
+                int l = W, t = H, r = -1, b = -1, ex = -1, ey = 0;
+                exRowRight = new int[H];
+                for (int y = 0; y < H; y++)
+                {
+                    exRowRight[y] = -1;
+                    int row = y * stride;
+                    for (int x = 0; x < W; x++)
+                    {
+                        int c = px[row + x];
+                        int R = (c >> 16) & 255, G = (c >> 8) & 255, B = c & 255;
+                        int mx = Math.Max(R, Math.Max(G, B));
+                        if (mx <= 40) continue;
+                        if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+                        if (x > exRowRight[y]) exRowRight[y] = x;
+                        if (y > H / 2 && x > ex)
+                        {
+                            int mn = Math.Min(R, Math.Min(G, B));
+                            float s = (mx - mn) / (float)mx, v = mx / 255f, h;
+                            float d = mx - mn;
+                            if (d <= 0) continue;
+                            if (mx == R) h = 60f * (((G - B) / d) % 6f);
+                            else if (mx == G) h = 60f * ((B - R) / d + 2f);
+                            else h = 60f * ((R - G) / d + 4f);
+                            if (h < 0) h += 360f;
+                            if (h >= 15f && h <= 45f && s > 0.6f && v > 0.6f) { ex = x; ey = y; }
+                        }
+                    }
+                }
+                if (r < 0) return;
+                exMark = new Rectangle(l, t, r - l + 1, b - t + 1);
+                exSwooshEnd = ex >= 0 ? new Point(ex, ey) : new Point(r, t + (b - t) * 2 / 3);
+            }
+            catch { exRowRight = null; }
+        }
+
+        private const float BRAND_CAP = 0.37f;     // text cap height = 37 % of the icon's visible mark height
+        private const float BRAND_MAXH = 0.70f;    // icon may use up to 70 % of the panel height
+
+        // Lays the brand out inside the panel: returns the logo image rect and the text origin/em.
+        private bool ExBrandLayout(RectangleF lp, float bottomReserve, out RectangleF img, out PointF textAt, out float em)
+        {
+            img = RectangleF.Empty; textAt = PointF.Empty; em = 0f;
+            ExAnalyzeLogo();
+            if (byteNovaLogoImage == null || exMark.Width <= 0 || exRowRight == null) return false;
+
+            // Stacked: icon (visible mark) on top, "EXPRESS" centred directly under it.
+            float markW = exMark.Width, markH = exMark.Height;
+            float ratio;                                             // "EXPRESS" width / height
+            using (GraphicsPath wp = ExWordPath(1f)) { RectangleF wb = wp.GetBounds(); ratio = wb.Width / Math.Max(1f, wb.Height); }
+
+            float pad = ExS(10), gapIT = ExS(7);
+            float availW = lp.Width - pad * 2;
+            float areaTop = lp.Y + pad, areaBottom = lp.Bottom - bottomReserve;      // above the tagline / badge band
+            // wordmark: ~88 % of the inner width, capped so it never dominates the icon
+            float capPx = (float)Math.Floor(Math.Min(availW * 0.88f / ratio, ExS(30)));
+            float textW = ratio * capPx;
+            // icon: as large as the width, the 70 % target and the remaining height allow
+            float s = Math.Min(availW / markW,
+                      Math.Min(BRAND_MAXH * lp.Height, (areaBottom - areaTop) - gapIT - capPx) / markH);
+            float mW = markW * s, mH = markH * s;
+            float groupH = mH + gapIT + capPx;
+            float top = areaTop + Math.Max(0f, ((areaBottom - areaTop) - groupH) / 2f);
+            float markLeft = lp.X + (lp.Width - mW) / 2f;
+            float ix = (float)Math.Round(markLeft - exMark.Left * s), iy = (float)Math.Round(top - exMark.Top * s);
+            img = new RectangleF(ix, iy, (float)Math.Round(byteNovaLogoImage.Width * s), (float)Math.Round(byteNovaLogoImage.Height * s));
+            textAt = new PointF((float)Math.Round(lp.X + (lp.Width - textW) / 2f), (float)Math.Round(top + mH + gapIT));
+            em = capPx;
+            return true;
+        }
+
         private void ExCardPaint(object sender, PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             RectangleF r = new RectangleF(0.5f, 0.5f, exCard.Width - 2f, exCard.Height - 2f - ExS(2));
+            RectangleF lp = new RectangleF(r.X, r.Y, ExS(LEFT_W), r.Height);
+            bool brand = e.ClipRectangle.IntersectsWith(Rectangle.Ceiling(lp));     // the greeting tick repaints only the right side
 
             using (GraphicsPath sh = ExRoundF(new RectangleF(r.X, r.Y + ExS(2), r.Width, r.Height), ExS(12)))
             using (SolidBrush sb = new SolidBrush(Color.FromArgb(214, 225, 243)))
@@ -1205,129 +1363,395 @@ namespace APP_FRAMEWORK
             {
                 using (SolidBrush b = new SolidBrush(Color.White)) g.FillPath(b, path);
                 using (Pen pen = new Pen(ExLine, 1f)) g.DrawPath(pen, path);
-            }
 
-            ExPaintWordmark(g);
-
-            // "SECURE" badge (shield-check) top-right
-            using (Font bf = ExF("Segoe UI", 6.5F, FontStyle.Bold))
-            {
-                Size ts = TextRenderer.MeasureText(g, "SECURE", bf, Size.Empty, TextFormatFlags.NoPadding);
-                int bw = ts.Width + ExS(24);
-                Rectangle badge = new Rectangle(ExS(EDGE_R) - bw, ExS(14), bw, ExS(18));
-                using (GraphicsPath bp = ExRound(badge, badge.Height / 2))
+                if (brand)
                 {
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(220, 252, 231))) g.FillPath(b, bp);
-                    using (Pen p = new Pen(Color.FromArgb(134, 239, 172), 1f)) g.DrawPath(p, bp);
-                }
-                ExIcon(g, "shield", new RectangleF(badge.X + ExS(6), badge.Y + ExS(4), ExS(10), ExS(10)), Color.FromArgb(21, 128, 61), 1.4f * exK);
-                ExText(g, "SECURE", bf, new Rectangle(badge.X + ExS(19), badge.Y, ts.Width + ExS(4), badge.Height),
-                    Color.FromArgb(21, 128, 61), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    Region oldClip = g.Clip;
+                    g.SetClip(path, CombineMode.Intersect);
+                    g.SetClip(lp, CombineMode.Intersect);
+                    using (SolidBrush nb = new SolidBrush(ExLogoBg())) g.FillRectangle(nb, lp);   // = logo black
 
-                using (Font vf = ExF("Segoe UI", 6.5F))
-                    ExText(g, "v" + Program.appversion, vf, new Rectangle(badge.Right - ExS(80), badge.Bottom + ExS(4), ExS(80) - ExS(6), ExS(14)),
-                        ExSlate, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                    RectangleF haze = new RectangleF(lp.X - ExS(30), lp.Bottom - ExS(44), lp.Width + ExS(60), ExS(88));
+                    using (GraphicsPath hp = new GraphicsPath())
+                    {
+                        hp.AddEllipse(haze);
+                        using (PathGradientBrush pg = new PathGradientBrush(hp))
+                        {
+                            pg.CenterColor = Color.FromArgb(54, 30, 64, 175);
+                            pg.SurroundColors = new[] { Color.FromArgb(0, 30, 64, 175) };
+                            g.FillPath(pg, hp);
+                        }
+                    }
+                    RectangleF edge = new RectangleF(lp.X + 0.5f, lp.Y + 0.5f, lp.Width - 1.5f, lp.Height - 1f);
+                    using (GraphicsPath ep = ExRoundF(edge, ExS(11)))
+                    {
+                        using (Pen g1 = new Pen(Color.FromArgb(26, 59, 130, 246), ExS(7))) g.DrawPath(g1, ep);
+                        using (Pen g2 = new Pen(Color.FromArgb(52, 59, 130, 246), ExS(4))) g.DrawPath(g2, ep);
+                        using (Pen core = new Pen(Color.FromArgb(96, 165, 250), 1.2f * exK)) g.DrawPath(core, ep);
+                    }
+                    ExPaintWordmark(g, lp);
+                    g.Clip = oldClip;
+                }
             }
 
-            // thin divider between brand and form
-            using (Pen p = new Pen(Color.FromArgb(234, 239, 247), 1f))
-                g.DrawLine(p, ExS(EDGE_L), ExS(58), ExS(EDGE_R), ExS(58));
+            ExPaintGreeting(g);
 
-            // footer hint with info icon (centred, quiet)
+            using (Font sf = ExF("Segoe UI", 7.5F))
+                ExText(g, "Sign in with your licence key.", sf,
+                    new Rectangle(ExS(EDGE_L), ExS(32), ExS(EDGE_R - EDGE_L), ExS(15)), ExSlate,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+            // hint: info icon + two short lines, so it fits the narrow column without clipping
             using (Font hf = ExF("Segoe UI", 7F))
             {
-                string hint = "Server se validate hone ke baad software khulega.";
-                Size hs = TextRenderer.MeasureText(g, hint, hf, Size.Empty, TextFormatFlags.NoPadding);
-                int iw = ExS(11), gap = ExS(5);
-                int fx = (exCard.Width - (iw + gap + hs.Width)) / 2;
-                int fy = ExS(206);
-                ExIcon(g, "info", new RectangleF(fx, fy + (ExS(18) - iw) / 2f, iw, iw), ExSaffron, 1.5f * exK);
-                ExText(g, hint, hf, new Rectangle(fx + iw + gap, fy, hs.Width + ExS(4), ExS(18)), ExSlate,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                int iw = ExS(11);
+                Rectangle hr = new Rectangle(ExS(EDGE_L) + iw + ExS(6), ExS(155), ExS(EDGE_R - EDGE_L) - iw - ExS(6), ExS(30));
+                ExIcon(g, "info", new RectangleF(ExS(EDGE_L), hr.Y + ExS(1), iw, iw), ExSaffron, 1.5f * exK);
+                TextRenderer.DrawText(g, "Server se validate hone ke baad software khulega.", hf, hr, ExSlate,
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
             }
         }
 
-        // EXPRESS wordmark: built as a GraphicsPath in pixels and positioned from its real bounds,
-        // so ascent/descent are always fully inside the card at 100 / 125 / 150 % DPI.
-        private void ExPaintWordmark(Graphics g)
+        // Brand on the black panel: the logo (aspect kept, HighQualityBicubic) and "EXPRESS" resting on
+        // the swoosh end, then the tagline and the SECURE / version row.
+        private void ExPaintWordmark(Graphics g, RectangleF lp)
         {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            float left = exBrand.Right + ExS(10);
-            float top = exBrand.Top + ExS(1);
+            float bottomReserve = ExS(54);
+            RectangleF img; PointF at; float capPx;
+            bool ok = ExBrandLayout(lp, bottomReserve, out img, out at, out capPx);
+            float markBottom = lp.Y + lp.Height / 2f;
 
-            using (GraphicsPath word = new GraphicsPath())
-            using (FontFamily ff = new FontFamily("Segoe UI"))
+            if (ok)
             {
-                FontStyle st = ff.IsStyleAvailable(FontStyle.Bold | FontStyle.Italic) ? FontStyle.Bold | FontStyle.Italic : FontStyle.Bold;
-                word.AddString("EXPRESS", ff, (int)st, ExS(21), PointF.Empty, StringFormat.GenericTypographic);
-                RectangleF wb = word.GetBounds();
-                using (Matrix m = new Matrix())
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.CompositingQuality = CompositingQuality.HighQuality;
+                using (System.Drawing.Imaging.ImageAttributes ia = new System.Drawing.Imaging.ImageAttributes())
                 {
-                    m.Translate(left - wb.X, top - wb.Y);
-                    word.Transform(m);
+                    ia.SetWrapMode(WrapMode.TileFlipXY);
+                    g.DrawImage(byteNovaLogoImage, Rectangle.Round(img), 0, 0, byteNovaLogoImage.Width, byteNovaLogoImage.Height, GraphicsUnit.Pixel, ia);
                 }
-                wb = word.GetBounds();
+                float s = img.Width / byteNovaLogoImage.Width;
+                markBottom = img.Y + exMark.Bottom * s;
 
-                // soft bhagwa glow + blue gradient fill
-                using (Pen glow = new Pen(Color.FromArgb(38, ExSaffron), ExS(3)))
+                // ---- "EXPRESS": cap height = capPx, starting on the swoosh end ----
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = PixelOffsetMode.None;
+                using (GraphicsPath word = ExWordPath(1f))
                 {
-                    glow.LineJoin = LineJoin.Round;
-                    g.DrawPath(glow, word);
+                    RectangleF b0 = word.GetBounds();
+                    float sc = capPx / Math.Max(1f, b0.Height);
+                    using (Matrix m = new Matrix())
+                    {
+                        m.Translate(at.X, at.Y);
+                        m.Scale(sc, sc);
+                        word.Transform(m);
+                    }
+                    RectangleF wb = word.GetBounds();
+
+                    // glow strictly behind
+                    using (Pen g1 = new Pen(Color.FromArgb(28, 96, 165, 250), ExS(5))) { g1.LineJoin = LineJoin.Round; g.DrawPath(g1, word); }
+                    using (Pen g2 = new Pen(Color.FromArgb(50, 96, 165, 250), ExS(2.5f))) { g2.LineJoin = LineJoin.Round; g.DrawPath(g2, word); }
+
+                    // subtle 3D depth: darker copies 2px / 1px down-right, behind the face
+                    using (Matrix d2 = new Matrix()) using (GraphicsPath deep = (GraphicsPath)word.Clone())
+                    {
+                        d2.Translate(ExS(2), ExS(2));
+                        deep.Transform(d2);
+                        using (SolidBrush db = new SolidBrush(Color.FromArgb(15, 23, 42))) g.FillPath(db, deep);
+                    }
+                    using (Matrix d1 = new Matrix()) using (GraphicsPath mid = (GraphicsPath)word.Clone())
+                    {
+                        d1.Translate(ExS(1), ExS(1));
+                        mid.Transform(d1);
+                        using (SolidBrush mb = new SolidBrush(Color.FromArgb(71, 85, 105))) g.FillPath(mb, mid);
+                    }
+
+                    // logo-matching metallic silver face (opaque)
+                    using (LinearGradientBrush chrome = new LinearGradientBrush(
+                        new RectangleF(wb.X, wb.Y - 1, Math.Max(1, wb.Width), wb.Height + 2), Color.White, Color.Silver, 90f))
+                    {
+                        chrome.InterpolationColors = new ColorBlend
+                        {
+                            Positions = new[] { 0f, 0.35f, 0.55f, 0.75f, 1f },
+                            Colors = new[]
+                            {
+                                Color.FromArgb(255, 255, 255), Color.FromArgb(226, 232, 240),
+                                Color.FromArgb(148, 158, 172), Color.FromArgb(203, 211, 222), Color.FromArgb(236, 240, 245)
+                            }
+                        };
+                        g.FillPath(chrome, word);
+                    }
+                    using (Pen outline = new Pen(Color.FromArgb(30, 41, 59), 0.85f * exK)) { outline.LineJoin = LineJoin.Round; g.DrawPath(outline, word); }
+                    markBottom = Math.Max(markBottom, wb.Bottom + ExS(2));
                 }
-                using (LinearGradientBrush wbr = new LinearGradientBrush(
-                    new RectangleF(wb.X, wb.Y - 1, Math.Max(1, wb.Width), wb.Height + 2), ExBlueDeep, ExBlueSoft, 90f))
-                    g.FillPath(wbr, word);
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            }
 
-                // bhagwa accent underline
-                float uy = wb.Bottom + ExS(4);
-                RectangleF ul = new RectangleF(wb.X + ExS(1), uy, ExS(26), ExS(2.5f));
-                using (GraphicsPath up = ExRoundF(ul, ul.Height / 2f))
-                using (LinearGradientBrush ub = new LinearGradientBrush(new RectangleF(ul.X - 1, ul.Y, ul.Width + 2, ul.Height), ExSaffronD, ExSaffronL, 0f))
-                    g.FillPath(ub, up);
-
-                // tagline, measured so it is never clipped
-                using (Font tf = ExF("Segoe UI Semibold", 6F))
+            // ---- tagline (spaced caps) if it fits, then SECURE / version ----
+            int colX = (int)lp.X, colW = (int)lp.Width;
+            using (Font tf = ExF("Segoe UI Semibold", 6F))
+            {
+                string tag = "PREMIUM TATKAL SOFTWARE";
+                int track = Math.Max(1, ExS(1.5f));
+                int[] cw = new int[tag.Length];
+                int total = 0;
+                for (int i = 0; i < tag.Length; i++)
                 {
-                    Size ts = TextRenderer.MeasureText(g, "PREMIUM TATKAL SOFTWARE", tf, Size.Empty, TextFormatFlags.NoPadding);
-                    ExText(g, "PREMIUM TATKAL SOFTWARE", tf,
-                        new Rectangle((int)wb.X + ExS(1), (int)ul.Bottom + ExS(3), ts.Width + ExS(4), ts.Height + 2),
-                        ExSlate, TextFormatFlags.Left);
+                    cw[i] = TextRenderer.MeasureText(g, tag[i] == ' ' ? "n" : tag[i].ToString(), tf, Size.Empty, TextFormatFlags.NoPadding).Width;
+                    total += cw[i] + (i < tag.Length - 1 ? track : 0);
+                }
+                int th = TextRenderer.MeasureText(g, "P", tf, Size.Empty, TextFormatFlags.NoPadding).Height;
+                int badgeY = (int)(lp.Bottom - ExS(28));
+                int ty = (int)Math.Round(markBottom + ExS(10));
+                if (total <= colW - ExS(16) && ty + th + ExS(6) < badgeY)
+                {
+                    Rectangle ul = new Rectangle(colX + (colW - ExS(30)) / 2, ty - ExS(6), ExS(30), ExS(2));
+                    using (GraphicsPath up = ExRoundF(ul, 1f))
+                    using (LinearGradientBrush ub = new LinearGradientBrush(new Rectangle(ul.X - 1, ul.Y, ul.Width + 2, Math.Max(1, ul.Height)), ExSaffronD, ExSaffronL, 0f))
+                        g.FillPath(ub, up);
+                    int x = colX + (colW - total) / 2;
+                    for (int i = 0; i < tag.Length; i++)
+                    {
+                        if (tag[i] != ' ')
+                            ExText(g, tag[i].ToString(), tf, new Rectangle(x, ty, cw[i] + ExS(3), th + 2), Color.FromArgb(253, 186, 116), TextFormatFlags.Left);
+                        x += cw[i] + track;
+                    }
+                }
+
+                using (Font bf = ExF("Segoe UI", 6.5F, FontStyle.Bold))
+                using (Font vf = ExF("Segoe UI", 6.5F))
+                {
+                    string ver = "v" + Program.appversion;
+                    Size bs = TextRenderer.MeasureText(g, "SECURE", bf, Size.Empty, TextFormatFlags.NoPadding);
+                    Size vs = TextRenderer.MeasureText(g, ver, vf, Size.Empty, TextFormatFlags.NoPadding);
+                    int bw = bs.Width + ExS(24), gapv = ExS(8);
+                    int bx = colX + (colW - (bw + gapv + vs.Width)) / 2;
+                    Rectangle badge = new Rectangle(bx, badgeY, bw, ExS(18));
+                    using (GraphicsPath bp = ExRound(badge, badge.Height / 2))
+                    {
+                        using (SolidBrush b = new SolidBrush(Color.FromArgb(20, 83, 45))) g.FillPath(b, bp);
+                        using (Pen p = new Pen(Color.FromArgb(74, 222, 128), 1f)) g.DrawPath(p, bp);
+                    }
+                    ExIcon(g, "shield", new RectangleF(badge.X + ExS(6), badge.Y + ExS(4), ExS(10), ExS(10)), Color.FromArgb(134, 239, 172), 1.4f * exK);
+                    ExText(g, "SECURE", bf, new Rectangle(badge.X + ExS(19), badge.Y, bs.Width + ExS(4), badge.Height),
+                        Color.FromArgb(134, 239, 172), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    ExText(g, ver, vf, new Rectangle(badge.Right + gapv, badge.Y, vs.Width + ExS(4), badge.Height),
+                        Color.FromArgb(148, 163, 184), TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
                 }
             }
         }
 
-        private void ExBrandPaint(object sender, PaintEventArgs e)
+        // exBrand is hidden in this layout (the logo is painted on the panel); kept for its handlers.
+        private void ExBrandPaint(object sender, PaintEventArgs e) { }
+
+        // ------------------------------------------------------------------
+        // Animated greeting: type -> caret blink -> waving hand -> hold -> backspace -> pause -> repeat
+        // Only the greeting rectangle is invalidated (never the textbox), so the caret fix stays intact.
+        // ------------------------------------------------------------------
+        private Timer exGreetTimer;
+        private readonly System.Diagnostics.Stopwatch exGreetClock = new System.Diagnostics.Stopwatch();
+        private string exGreetText = "";
+        private int exGreetShown, exGreetPhase;
+        private long exGreetPhaseAt;
+        private bool exGreetCaret, exGreetHand;
+        private float exGreetAngle;
+        private const int GREET_Y = 9;
+
+        private static string ExGreetingNow()
         {
-            Graphics g = e.Graphics;
+            // 05-11 morning, 12-16 afternoon, 17-20 evening, 21-04 night (re-read every loop)
+            int h = DateTime.Now.Hour;
+            if (h >= 5 && h < 12) return "Good Morning!";
+            if (h >= 12 && h < 17) return "Good Afternoon!";
+            if (h >= 17 && h < 21) return "Good Evening!";
+            return "Good Night!";
+        }
+
+        // Crescent moon + two small stars (used instead of the hand for "Good Night!"); rocks gently.
+        private void ExPaintMoon(Graphics g, RectangleF r, float angle)
+        {
+            GraphicsState st = g.Save();
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            RectangleF r = new RectangleF(1f, 1f, exBrand.Width - 3f, exBrand.Height - 3f);
+            PointF c = new PointF(r.X + r.Width / 2f, r.Y + r.Height / 2f);
+            g.TranslateTransform(c.X, c.Y);
+            g.RotateTransform(angle * 0.5f);
+            g.TranslateTransform(-c.X, -c.Y);
+            float d = Math.Min(r.Width, r.Height) * 0.86f;
+            RectangleF disc = new RectangleF(r.X + (r.Width - d) / 2f - ExS(1), r.Y + (r.Height - d) / 2f, d, d);
+            using (GraphicsPath moon = new GraphicsPath())
+            using (GraphicsPath cut = new GraphicsPath())
+            {
+                moon.AddEllipse(disc);
+                cut.AddEllipse(new RectangleF(disc.X + d * 0.36f, disc.Y - d * 0.12f, d * 0.92f, d * 0.92f));
+                using (Region rg = new Region(moon))
+                {
+                    rg.Exclude(cut);
+                    using (LinearGradientBrush mb = new LinearGradientBrush(disc, Color.FromArgb(253, 224, 71), ExSaffron, 90f))
+                        g.FillRegion(mb, rg);
+                }
+            }
+            using (SolidBrush sb = new SolidBrush(ExSaffronD))
+            {
+                g.FillEllipse(sb, r.Right - ExS(5), r.Y + ExS(2), ExS(3), ExS(3));
+                g.FillEllipse(sb, r.Right - ExS(9), r.Y + ExS(9), ExS(2), ExS(2));
+            }
+            g.Restore(st);
+        }
 
-            using (GraphicsPath path = ExRoundF(r, ExS(11)))
+        private Rectangle ExGreetRect()
+        {
+            using (Font f = ExF("Segoe UI Semibold", 12F))
             {
-                using (LinearGradientBrush bg = new LinearGradientBrush(r, Color.FromArgb(255, 247, 237), Color.FromArgb(255, 237, 213), 90f))
-                    g.FillPath(bg, path);
-                using (LinearGradientBrush rim = new LinearGradientBrush(r, ExSaffronL, ExSaffronD, 45f))
-                using (Pen p = new Pen(rim, 1.6f * exK))
-                    g.DrawPath(p, path);
+                int w = TextRenderer.MeasureText("Good Afternoon!", f, Size.Empty, TextFormatFlags.NoPadding).Width;   // longest
+                int h = TextRenderer.MeasureText("Gg", f, Size.Empty, TextFormatFlags.NoPadding).Height;
+                return new Rectangle(ExS(EDGE_L) - ExS(2), ExS(GREET_Y) - ExS(3), w + ExS(36), Math.Max(h, ExS(22)) + ExS(6));
             }
+        }
 
-            if (byteNovaLogoImage != null)
+        private void ExStartGreeting()
+        {
+            if (exGreetTimer != null) return;
+            exGreetText = ExGreetingNow();
+            exGreetShown = 0;
+            exGreetPhase = 5;   // begin with the short pause
+            exGreetClock.Restart();
+            exGreetPhaseAt = 0;
+            exGreetTimer = new Timer();
+            exGreetTimer.Interval = 30;
+            exGreetTimer.Tick += ExGreetTick;
+            exGreetTimer.Start();
+            Disposed += delegate { ExStopGreeting(); };
+        }
+
+        private void ExStopGreeting()
+        {
+            if (exGreetTimer == null) return;
+            exGreetTimer.Stop();
+            exGreetTimer.Tick -= ExGreetTick;
+            exGreetTimer.Dispose();
+            exGreetTimer = null;
+            exGreetClock.Stop();
+        }
+
+        private void ExGreetTick(object sender, EventArgs e)
+        {
+            if (IsDisposed || exCard == null || exCard.IsDisposed) { ExStopGreeting(); return; }
+            long now = exGreetClock.ElapsedMilliseconds, t = now - exGreetPhaseAt;
+            int shown = exGreetShown;
+            bool hand = false;
+            float angle = 0f;
+
+            switch (exGreetPhase)
             {
-                int box = exBrand.Width - ExS(12);
-                float scale = Math.Min((float)box / byteNovaLogoImage.Width, (float)box / byteNovaLogoImage.Height);
-                int w = Math.Max(1, (int)(byteNovaLogoImage.Width * scale));
-                int h = Math.Max(1, (int)(byteNovaLogoImage.Height * scale));
-                g.DrawImage(byteNovaLogoImage, new Rectangle((exBrand.Width - w) / 2, (exBrand.Height - h) / 2, w, h));
+                case 0:   // typing ~80 ms per char
+                    shown = Math.Min(exGreetText.Length, (int)(t / 80) + 1);
+                    if (shown >= exGreetText.Length) { exGreetPhase = 1; exGreetPhaseAt = now; }
+                    break;
+                case 1:   // pause, then the hand appears
+                    if (t >= 300) { exGreetPhase = 2; exGreetPhaseAt = now; }
+                    break;
+                case 2:   // wave: 2.5 waves of +-20 deg around the wrist
+                    hand = true;
+                    angle = (float)(20.0 * Math.Sin(t / 1100.0 * 2.5 * 2 * Math.PI));
+                    if (t >= 1100) { exGreetPhase = 3; exGreetPhaseAt = now; }
+                    break;
+                case 3:   // hold
+                    hand = true;
+                    if (t >= 1200) { exGreetPhase = 4; exGreetPhaseAt = now; }
+                    break;
+                case 4:   // backspace ~45 ms per char
+                    shown = Math.Max(0, exGreetText.Length - (int)(t / 45) - 1);
+                    if (shown <= 0) { shown = 0; exGreetPhase = 5; exGreetPhaseAt = now; }
+                    break;
+                case 5:   // pause, then start again (greeting re-read from the clock)
+                    if (t >= 400) { exGreetText = ExGreetingNow(); exGreetPhase = 0; exGreetPhaseAt = now; shown = 0; }
+                    break;
             }
-            else
+            bool caret = (now / 530) % 2 == 0;
+
+            if (shown != exGreetShown || caret != exGreetCaret || hand != exGreetHand || Math.Abs(angle - exGreetAngle) > 0.01f)
             {
-                using (Font f = ExF("Segoe UI Black", 15F, FontStyle.Bold))
-                    ExText(g, "E", f, new Rectangle(0, 0, exBrand.Width, exBrand.Height), ExSaffronD,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                exGreetShown = shown;
+                exGreetCaret = caret;
+                exGreetHand = hand;
+                exGreetAngle = angle;
+                exCard.Invalidate(ExGreetRect(), false);   // greeting only - never the textbox
             }
+        }
+
+        private void ExPaintGreeting(Graphics g)
+        {
+            Rectangle gr = ExGreetRect();
+            using (Font f = ExF("Segoe UI Semibold", 12F))
+            {
+                string full = exGreetText.Length > 0 ? exGreetText : ExGreetingNow();
+                string part = full.Substring(0, Math.Min(full.Length, Math.Max(0, exGreetShown)));
+                int x = ExS(EDGE_L), y = ExS(GREET_Y);
+                int h = TextRenderer.MeasureText(g, "Gg", f, Size.Empty, TextFormatFlags.NoPadding).Height;
+                int w = part.Length == 0 ? 0 : TextRenderer.MeasureText(g, part, f, Size.Empty, TextFormatFlags.NoPadding).Width;
+                if (part.Length > 0)
+                    ExText(g, part, f, new Rectangle(x, y, w + ExS(4), h + 2), Color.FromArgb(15, 42, 92), TextFormatFlags.Left);
+
+                if (exGreetCaret && !exGreetHand)
+                    using (SolidBrush cb = new SolidBrush(ExSaffronD))
+                        g.FillRectangle(cb, x + w + ExS(2), y + ExS(2), Math.Max(2, ExS(2)), h - ExS(3));
+
+                if (exGreetHand)
+                {
+                    RectangleF ir = new RectangleF(x + w + ExS(6), y - ExS(1), ExS(20), ExS(22));
+                    if (full == "Good Night!") ExPaintMoon(g, ir, exGreetAngle);
+                    else ExPaintHand(g, ir, exGreetAngle);
+                }
+            }
+        }
+
+        // Vector waving hand (GDI+ can't draw colour emoji). Rotates around the wrist.
+        private void ExPaintHand(Graphics g, RectangleF r, float angle)
+        {
+            GraphicsState st = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            PointF wrist = new PointF(r.X + r.Width * 0.45f, r.Bottom);
+            g.TranslateTransform(wrist.X, wrist.Y);
+            g.RotateTransform(angle);
+            g.TranslateTransform(-wrist.X, -wrist.Y);
+            float u = r.Width / 20f;
+            Color skin = Color.FromArgb(255, 206, 150), line = ExSaffronD;
+            // each part filled then outlined, back to front: palm, four fingers, thumb -> fingers read clearly
+            using (SolidBrush sb = new SolidBrush(skin))
+            using (Pen p = new Pen(line, 1.1f * exK))
+            {
+                p.LineJoin = LineJoin.Round;
+                using (GraphicsPath palm = ExRoundF(new RectangleF(r.X + 4.4f * u, r.Y + 9f * u, 14f * u, 11.5f * u), 4.6f * u))
+                { g.FillPath(sb, palm); g.DrawPath(p, palm); }
+                float[] fx = { 4.6f, 8.0f, 11.4f, 14.8f };
+                float[] fy = { 2.2f, 0.4f, 1.0f, 3.4f };
+                float[] fh = { 10f, 11.4f, 11f, 9.4f };
+                for (int i = 0; i < 4; i++)
+                    using (GraphicsPath fp = ExRoundF(new RectangleF(r.X + fx[i] * u, r.Y + fy[i] * u, 3.3f * u, fh[i] * u), 1.65f * u))
+                    {
+                        g.FillPath(sb, fp);
+                        g.DrawPath(p, fp);
+                    }
+                // cover the finger bases so the palm reads as one surface
+                using (GraphicsPath cover = ExRoundF(new RectangleF(r.X + 5.2f * u, r.Y + 10.4f * u, 12.4f * u, 9.2f * u), 4f * u))
+                    g.FillPath(sb, cover);
+                using (Matrix tm = new Matrix())
+                using (GraphicsPath thumb = ExRoundF(new RectangleF(r.X + 0.6f * u, r.Y + 11f * u, 8.6f * u, 3.4f * u), 1.7f * u))
+                {
+                    tm.RotateAt(-38f, new PointF(r.X + 5.4f * u, r.Y + 12.8f * u));
+                    thumb.Transform(tm);
+                    g.FillPath(sb, thumb);
+                    g.DrawPath(p, thumb);
+                }
+            }
+            // motion ticks
+            using (Pen mt = new Pen(Color.FromArgb(180, ExSaffron), 1.2f * exK))
+            {
+                mt.StartCap = LineCap.Round; mt.EndCap = LineCap.Round;
+                g.DrawArc(mt, r.X + 13f * u, r.Y - 3f * u, 9f * u, 9f * u, -60f, 60f);
+            }
+            g.Restore(st);
         }
 
         private void ExFieldPaint(object sender, PaintEventArgs e)
@@ -1771,6 +2195,7 @@ namespace APP_FRAMEWORK
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            ExStartGreeting();   // starts with its 400 ms pause, i.e. after the fade-in
 
             ExApplyRegion();
             // re-assert the rounded region for a moment so nothing can override it
@@ -1819,6 +2244,7 @@ namespace APP_FRAMEWORK
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             if (exAnim != null) { exAnim.Stop(); exAnim.Dispose(); exAnim = null; }
+            ExStopGreeting();
             if (exLoaderBg != null) { exLoaderBg.Dispose(); exLoaderBg = null; }
             base.OnFormClosed(e);
         }
