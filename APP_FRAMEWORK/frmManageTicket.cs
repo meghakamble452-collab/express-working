@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -115,6 +115,7 @@ internal class frmManageTicket : Form
     {
         StatClass.Tktlist_0 = new List<string>();
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaNovaStyle();
         pnlHeader.MouseDown += StatClass.Header_MouseDown;
         pnlHeader.MouseMove += StatClass.Header_MouseMove;
@@ -2512,3 +2513,4 @@ internal sealed class ExpressCloseSticker : NativeWindow, IDisposable
         base.WndProc(ref m);
     }
 }
+

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -437,6 +437,7 @@ internal class frmAddTkt : Form
         B5AAA = "";
         stnlist = true;
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaNovaStyle();
         pnlHeader.MouseDown += StatClass.Header_MouseDown;
         pnlHeader.MouseMove += StatClass.Header_MouseMove;
@@ -5368,7 +5369,7 @@ internal class frmAddTkt : Form
                     break;
                 case "rupee":
                     using (Font rf = new Font("Segoe UI", 10.5F, FontStyle.Bold))
-                        TextRenderer.DrawText(g, "₹", rf, r, c,
+                        TextRenderer.DrawText(g, "â‚¹", rf, r, c,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                     break;
                 case "swap":
@@ -8650,3 +8651,4 @@ internal class frmAddTkt : Form
 
     }
 }
+

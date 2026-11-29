@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -29,6 +29,7 @@ public partial class frmAddID : Form
     public frmAddID()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaLatestUI();
         ApplyExpressTheme();
         pnlHeader.MouseDown += StatClass.Header_MouseDown;
@@ -120,7 +121,7 @@ public partial class frmAddID : Form
         formName.AutoSize = false;
         formName.Location = new Point(9, 1);
         formName.Size = new Size(300, 21);
-        formName.Text = "Express  •  ADD IRCTC ID";
+        formName.Text = "Express  â€¢  ADD IRCTC ID";
         formName.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
         formName.ForeColor = Color.White;
         formName.TextAlign = ContentAlignment.MiddleLeft;
@@ -425,3 +426,4 @@ public partial class frmAddID : Form
             e.Graphics.DrawLine(cyan, 0, r.Height - 1, r.Width, r.Height - 1);
     }
 }
+

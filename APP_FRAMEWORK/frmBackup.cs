@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Data;
 using System.Data.Common;
@@ -106,6 +106,7 @@ internal class frmBackup : Form
     public frmBackup(Icon icon_0)
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaLatestUI();
         pnlHeader.MouseDown += StatClass.Header_MouseDown;
         pnlHeader.MouseMove += StatClass.Header_MouseMove;
@@ -3978,3 +3979,4 @@ internal class frmBackup : Form
 
     }
 }
+

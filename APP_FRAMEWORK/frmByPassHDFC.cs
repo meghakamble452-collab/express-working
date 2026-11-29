@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data.SQLite;
@@ -121,6 +121,7 @@ public class frmByPassHDFC : Form
 	public frmByPassHDFC()
 	{
 		InitializeComponent();
+		this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
 		pnlHeader.MouseDown += StatClass.Header_MouseDown;
 		pnlHeader.MouseMove += StatClass.Header_MouseMove;
 		pnlHeader.MouseUp += StatClass.Header_MouseUp;
@@ -1176,3 +1177,4 @@ public class frmByPassHDFC : Form
 
 	}
 }
+

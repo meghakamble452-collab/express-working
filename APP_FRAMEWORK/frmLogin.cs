@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -146,6 +146,7 @@ public partial class frmLogin : Form
     public frmLogin()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         LoadByteNovaLogo();
         //ApplyByteNovaStyle();
         InitializeServerResponseLoader();
@@ -660,7 +661,7 @@ public partial class frmLogin : Form
 
             Label title = new Label
             {
-                Text = "EXPRESS  •  IMPORTANT",
+                Text = "EXPRESS  â€¢  IMPORTANT",
                 ForeColor = Color.FromArgb(80, 225, 255),
                 Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold),
                 AutoSize = true,
@@ -2620,3 +2621,4 @@ public partial class frmLogin : Form
     {
     }
 }
+

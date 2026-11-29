@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -62,6 +62,7 @@ internal class frmDownloasData : Form
     public frmDownloasData()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaTheme();
         ServicePointManager.Expect100Continue = false;
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls13;
@@ -86,7 +87,7 @@ internal class frmDownloasData : Form
         bnTitle = new Label();
         bnTitle.AutoSize = false;
         bnTitle.SetBounds(15, 7, 300, 19);
-        bnTitle.Text = "EXPRESS  •  DOWNLOAD CENTER";
+        bnTitle.Text = "EXPRESS  â€¢  DOWNLOAD CENTER";
         bnTitle.ForeColor = Color.White;
         bnTitle.BackColor = Color.Transparent;
         bnTitle.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
@@ -699,3 +700,4 @@ internal class frmDownloasData : Form
 
     }
 }
+

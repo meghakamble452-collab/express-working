@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Data;
 using System.Data.SQLite;
@@ -64,6 +64,7 @@ internal class frmShowHistory : Form
 	public frmShowHistory()
 	{
 		InitializeComponent();
+		this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
 		pnlHeader.MouseDown += StatClass.Header_MouseDown;
 		pnlHeader.MouseMove += StatClass.Header_MouseMove;
 		pnlHeader.MouseUp += StatClass.Header_MouseUp;
@@ -522,3 +523,4 @@ internal class frmShowHistory : Form
 
     }
 }
+

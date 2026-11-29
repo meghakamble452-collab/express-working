@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -175,6 +175,7 @@ internal class frmSerch_Train : Form
         string_11 = "";
         string_12 = "";
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         pnlHeader.MouseDown += StatClass.Header_MouseDown;
         pnlHeader.MouseMove += StatClass.Header_MouseMove;
         pnlHeader.MouseUp += StatClass.Header_MouseUp;
@@ -1941,7 +1942,7 @@ internal class frmSerch_Train : Form
             NovaGroup(g, "TRAIN", novaColX[0], novaColX[2]);
             NovaGroup(g, "JOURNEY", novaColX[2], novaColX[8]);
             NovaGroup(g, "RUNS ON", novaColX[8], novaColX[15]);
-            NovaGroup(g, "CLASS  •  click to check seats", novaColX[15], novaColX[25] + novaColW[25]);
+            NovaGroup(g, "CLASS  â€¢  click to check seats", novaColX[15], novaColX[25] + novaColW[25]);
         }
     }
 
@@ -1996,7 +1997,7 @@ internal class frmSerch_Train : Form
         string to = (string_1 ?? "").Trim().ToUpperInvariant();
         if (from.Length > 0 && to.Length > 0)
         {
-            string route = from + "  →  " + to;
+            string route = from + "  â†’  " + to;
             string date = dateTime_0.Year > 2000 ? dateTime_0.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture) : "";
             int x = 210;
             using (Font rf = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold))
@@ -2979,3 +2980,4 @@ internal class frmSerch_Train : Form
         base.Close();
     }
 }
+

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -45,6 +45,7 @@ public class BankList : Form
 	{
 		dictionary_bnk = new Dictionary<string, string>();
 		InitializeComponent();
+		this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
 		cboBankList.Items.Clear();
 		string text = bnkid;
 		string[] array = new string[1];
@@ -233,3 +234,4 @@ public class BankList : Form
 		base.PerformLayout();
 	}
 }
+

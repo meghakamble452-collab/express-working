@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -286,6 +286,7 @@ public class frmNPCI : Form
     public frmNPCI()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         pnlHeader.MouseDown += Header_MouseDown;
         pnlHeader.MouseMove += Header_MouseMove;
         pnlHeader.MouseUp += Header_MouseUp;
@@ -2865,3 +2866,4 @@ public class frmNPCI : Form
         logExitFile = text6;
     }
 }
+

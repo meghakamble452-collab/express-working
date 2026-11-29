@@ -1,4 +1,4 @@
-using Bunifu.Framework.UI;
+﻿using Bunifu.Framework.UI;
 using ByteNova;
 using Microsoft.VisualBasic;
 using Newtonsoft.Json;
@@ -204,6 +204,7 @@ public class Freecharge : Form
     public Freecharge()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaLatestTheme();
         pnlHeader.MouseDown += StatClass.Header_MouseDown;
         pnlHeader.MouseMove += StatClass.Header_MouseMove;
@@ -2942,3 +2943,4 @@ public class Freecharge : Form
         base.Close();
     }
 }
+

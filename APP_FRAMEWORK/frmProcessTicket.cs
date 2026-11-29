@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -106,6 +106,7 @@ internal class frmProcessTicket : Form
     public frmProcessTicket()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaLatestUI();
         list_2 = new List<TCntrl>();
     }
@@ -2831,3 +2832,4 @@ internal class frmProcessTicket : Form
         }
     }
 }
+

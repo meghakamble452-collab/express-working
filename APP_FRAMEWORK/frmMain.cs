@@ -1,4 +1,4 @@
-using Booking;
+﻿using Booking;
 using Bunifu.Framework.UI;
 using BunifuAnimatorNS;
 using ByteNova;
@@ -182,6 +182,7 @@ public partial class frmMain : Form
     public frmMain()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaMainStyle();
         StatClass.TotalOpendWindow--;
         panel1.MouseDown += StatClass.Header_MouseDown;
@@ -440,7 +441,7 @@ public partial class frmMain : Form
         _bnTopBar.Controls.Add(_bnPageSub);
 
         // Live clock on top right.
-        _bnClockIcon = MakeLabel("◷", new Point(ClientSize.Width - 360, 20), new Size(42, 48),
+        _bnClockIcon = MakeLabel("â—·", new Point(ClientSize.Width - 360, 20), new Size(42, 48),
             new Font("Segoe UI Symbol", 28F), BN_CYAN);
         _bnClockTitle = MakeLabel("LIVE TIME", new Point(ClientSize.Width - 312, 17), new Size(120, 20),
             new Font("Segoe UI Semibold", 8F, FontStyle.Bold), BN_SKY);
@@ -496,7 +497,7 @@ public partial class frmMain : Form
         _bnSecureCard.Paint += ByteNovaCardPaint;
         _bnContent.Controls.Add(_bnSecureCard);
 
-        _bnSecureIcon = MakeLabel("✓", new Point(24, 35), new Size(60, 60),
+        _bnSecureIcon = MakeLabel("âœ“", new Point(24, 35), new Size(60, 60),
             new Font("Segoe UI Semibold", 34F, FontStyle.Bold), BN_GREEN);
         _bnSecureTitle = MakeLabel("Secure", new Point(92, 32), new Size(170, 32),
             new Font("Segoe UI Semibold", 18F, FontStyle.Bold), BN_WHITE);
@@ -530,7 +531,7 @@ public partial class frmMain : Form
         _bnQuickCard.Controls.Add(linkLabel1);
         linkLabel1.BringToFront();
 
-        _bnResetIcon = MakeLabel("↻", new Point(142, 116), new Size(40, 38),
+        _bnResetIcon = MakeLabel("â†»", new Point(142, 116), new Size(40, 38),
             new Font("Segoe UI Symbol", 22F, FontStyle.Bold), BN_GOLD);
         _bnQuickCard.Controls.Add(_bnResetIcon);
 
@@ -717,7 +718,7 @@ public partial class frmMain : Form
                 Alignment = StringAlignment.Center,
                 LineAlignment = StringAlignment.Center
             };
-            e.Graphics.DrawString("↻", iconFont, white,
+            e.Graphics.DrawString("â†»", iconFont, white,
                 new RectangleF(0, 0, c.Width, 17), center);
             e.Graphics.DrawString("RESET", textFont, white,
                 new RectangleF(0, 16, c.Width, 12), center);
@@ -935,7 +936,7 @@ public partial class frmMain : Form
         _bnTopBar.Controls.Add(_bnBrand);
         _bnTopBar.Controls.Add(_bnSubtitle);
 
-        _bnClockIcon = MakeLabel("◷", new Point(285, 0), new Size(34, 38),
+        _bnClockIcon = MakeLabel("â—·", new Point(285, 0), new Size(34, 38),
             new Font("Segoe UI Symbol", 21F), BN_CYAN);
         _bnClockTitle = MakeLabel("00:00:00", new Point(313, 10), new Size(125, 34),
             new Font("Segoe UI Semibold", 17F, FontStyle.Bold), BN_WHITE);
@@ -955,15 +956,15 @@ public partial class frmMain : Form
         _bnStatusCard.Paint += ByteNovaCompactStatusPaint;
         _bnTopBar.Controls.Add(_bnStatusCard);
 
-        _bnLicenseTitle = MakeLabel("🔑 LICENSE KEY :", new Point(6, 0), new Size(88, 10),
+        _bnLicenseTitle = MakeLabel("ðŸ”‘ LICENSE KEY :", new Point(6, 0), new Size(88, 10),
             new Font("Segoe UI Semibold", 6.7F, FontStyle.Bold), BN_WHITE);
         _bnLicenseValue = MakeLabel("ACTIVE", new Point(98, 0), new Size(75, 10),
             new Font("Segoe UI Semibold", 7F, FontStyle.Bold), BN_WHITE);
-        _bnValidityTitle = MakeLabel("▣ KEY VALIDITY :", new Point(6, 10), new Size(88, 10),
+        _bnValidityTitle = MakeLabel("â–£ KEY VALIDITY :", new Point(6, 10), new Size(88, 10),
             new Font("Segoe UI Semibold", 6.7F, FontStyle.Bold), BN_WHITE);
         _bnValidityValue = MakeLabel("VALID", new Point(98, 10), new Size(75, 10),
             new Font("Segoe UI Semibold", 7F, FontStyle.Bold), BN_GREEN);
-        _bnPaidTitle = MakeLabel("▤ PAID STATUS :", new Point(6, 20), new Size(88, 9),
+        _bnPaidTitle = MakeLabel("â–¤ PAID STATUS :", new Point(6, 20), new Size(88, 9),
             new Font("Segoe UI Semibold", 6.7F, FontStyle.Bold), BN_WHITE);
         _bnPaidValue = MakeLabel("PAID", new Point(98, 20), new Size(75, 9),
             new Font("Segoe UI Semibold", 7F, FontStyle.Bold), BN_GREEN);
@@ -986,7 +987,7 @@ public partial class frmMain : Form
         _bnSecureCard.Paint += ByteNovaCompactSecurityPaint;
         _bnTopBar.Controls.Add(_bnSecureCard);
 
-        _bnSecureIcon = MakeLabel("♢", new Point(3, 4), new Size(16, 20),
+        _bnSecureIcon = MakeLabel("â™¢", new Point(3, 4), new Size(16, 20),
             new Font("Segoe UI Symbol", 10F, FontStyle.Bold), BN_GREEN);
         _bnSecureTitle = MakeLabel("Secure", new Point(17, 6), new Size(29, 16),
             new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold), BN_WHITE);
@@ -1281,7 +1282,7 @@ public partial class frmMain : Form
                 resetGlyph = new Label
                 {
                     Name = "bnResetGlyph",
-                    Text = "↻",
+                    Text = "â†»",
                     AutoSize = false,
                     BackColor = Color.Transparent,
                     ForeColor = Color.FromArgb(0, 210, 255),
@@ -4202,3 +4203,4 @@ public partial class frmMain : Form
         throw new NotImplementedException();
     }
 }
+

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -151,6 +151,7 @@ public class frmByPassSBI : Form
 	public frmByPassSBI()
 	{
 		InitializeComponent();
+		this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
 		pnlHeader.MouseDown += StatClass.Header_MouseDown;
 		pnlHeader.MouseMove += StatClass.Header_MouseMove;
 		pnlHeader.MouseUp += StatClass.Header_MouseUp;
@@ -2330,3 +2331,4 @@ public class frmByPassSBI : Form
 
 	}
 }
+

@@ -1,4 +1,4 @@
-using Bunifu.Framework.UI;
+﻿using Bunifu.Framework.UI;
 using BunifuAnimatorNS;
 using NEXUS.Properties;
 using System;
@@ -47,6 +47,7 @@ public class frmCombine : Form
     public frmCombine()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaLatestDesign();
         pnlHeader.MouseDown += StatClass.Header_MouseDown;
         pnlHeader.MouseMove += StatClass.Header_MouseMove;
@@ -97,11 +98,11 @@ public class frmCombine : Form
 
 
     // =====================================================================
-    //  ByteNova design — FORCED.
+    //  ByteNova design â€” FORCED.
     //  tabNetBanking / tabDebitCard / tabCreditCard run their own styling when
     //  they load (and when they are shown), which used to undo this layout.
     //  So the layout of every tab is captured ONCE as a "plan" and re-applied
-    //  after each tab loads, becomes visible or resizes — this design always wins.
+    //  after each tab loads, becomes visible or resizes â€” this design always wins.
     // =====================================================================
 
     private const int PAD = 18;          // inner margin of a tab
@@ -182,7 +183,7 @@ public class frmCombine : Form
 
             label5.AutoSize = false;
             label5.SetBounds(20, 11, 540, 26);
-            label5.Text = "PAYMENT DETAILS   •   BUILD " + Program.appversion;
+            label5.Text = "PAYMENT DETAILS   â€¢   BUILD " + Program.appversion;
             label5.Font = new Font("Segoe UI Semibold", 11.5F, FontStyle.Bold);
             label5.ForeColor = Color.White;
             label5.TextAlign = ContentAlignment.MiddleLeft;
@@ -1014,7 +1015,7 @@ public class frmCombine : Form
     private static bool _getStateLooked;
 
     // The control's OWN Visible flag (Control.Visible is false while the form or
-    // the tab is still hidden — that is why the old reflow did nothing).
+    // the tab is still hidden â€” that is why the old reflow did nothing).
     private static bool WantsVisible(Control c)
     {
         if (c == null) return false;
@@ -1703,3 +1704,4 @@ public class frmCombine : Form
 
     }
 }
+

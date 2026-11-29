@@ -1,4 +1,4 @@
-using Bunifu.Framework.UI;
+﻿using Bunifu.Framework.UI;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -60,6 +60,7 @@ public class frmShowQR : Form
     public frmShowQR()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaTheme();
     }
 

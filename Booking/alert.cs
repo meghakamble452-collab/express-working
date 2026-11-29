@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -40,6 +40,7 @@ public class alert : Form
     public alert()
     {
         InitializeComponent();
+        this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaLatestUI();
     }
 
@@ -102,7 +103,7 @@ public class alert : Form
         label1.AutoSize = false;
         label1.Location = new Point(16, 2);
         label1.Size = new Size(650, 25);
-        label1.Text = "Express  •  IMPORTANT MESSAGE";
+        label1.Text = "Express  â€¢  IMPORTANT MESSAGE";
         label1.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
         label1.ForeColor = Color.White;
         label1.BackColor = Color.Transparent;
@@ -274,7 +275,7 @@ public class alert : Form
         int bottom = c.Height - c.Padding.Bottom;
 
         // Use a normal Unicode finger that renders reliably in Segoe UI Symbol.
-        const string finger = "\u261E"; // ☞
+        const string finger = "\u261E"; // â˜ž
         using (Font fingerFont = new Font("Segoe UI Symbol", 13F, FontStyle.Regular))
         {
             Size fingerSize = TextRenderer.MeasureText(
@@ -292,10 +293,10 @@ public class alert : Form
                 string line = sourceRows[rowIndex].Trim();
 
                 // Remove old emoji/symbol prefix if already stored in BAAAA.Text.
-                if (line.StartsWith("👉"))
-                    line = line.Substring("👉".Length).TrimStart();
-                else if (line.StartsWith("☞"))
-                    line = line.Substring("☞".Length).TrimStart();
+                if (line.StartsWith("ðŸ‘‰"))
+                    line = line.Substring("ðŸ‘‰".Length).TrimStart();
+                else if (line.StartsWith("â˜ž"))
+                    line = line.Substring("â˜ž".Length).TrimStart();
 
                 if (line.Length == 0)
                     continue;
@@ -573,3 +574,4 @@ public class alert : Form
         Process.Start("");
     }
 }
+

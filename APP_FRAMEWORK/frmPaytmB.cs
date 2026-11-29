@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -207,6 +207,7 @@ public class frmPaytmB : Form
 	public frmPaytmB()
 	{
 		InitializeComponent();
+		this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
 		pnlHeader.MouseDown += StatClass.Header_MouseDown;
 		pnlHeader.MouseMove += StatClass.Header_MouseMove;
 		pnlHeader.MouseUp += StatClass.Header_MouseUp;
@@ -2199,3 +2200,4 @@ public class frmPaytmB : Form
 
 	}
 }
+

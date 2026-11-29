@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
@@ -32,6 +32,7 @@ public class MessageU : Form
 	public MessageU()
 	{
 		InitializeComponent();
+		this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
 	}
 
 	internal void shw(int it)
@@ -209,3 +210,4 @@ public class MessageU : Form
 		base.ResumeLayout(false);
 	}
 }
+
