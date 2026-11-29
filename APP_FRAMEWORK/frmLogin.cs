@@ -171,6 +171,21 @@ public partial class frmLogin : Form
     {
         try
         {
+            byteNovaLogoImage = null;
+            try
+            {
+                using (Stream es = System.Reflection.Assembly.GetExecutingAssembly()
+                                        .GetManifestResourceStream("express-logo.png"))
+                {
+                    if (es != null)
+                    {
+                        using (Image tmp = Image.FromStream(es))
+                            byteNovaLogoImage = new Bitmap(tmp);
+                    }
+                }
+            }
+            catch { }
+            if (byteNovaLogoImage != null) return;
             string[] candidates =
             {
                 Path.Combine(Application.StartupPath, "express-logo.png"),

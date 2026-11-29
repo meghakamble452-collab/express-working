@@ -56,6 +56,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
 
+	  <EmbeddedResource Include="express-logo.png">
+		  <LogicalName>express-logo.png</LogicalName>
+	  </EmbeddedResource>
+
     <EmbeddedResource Include="NEXUS.Extention.irctc.p12" LogicalName="NEXUS.Extention.irctc.p12" />
     <EmbeddedResource Include="NEXUS.Booking.IPayBinResolver.txt" LogicalName="NEXUS.Booking.IPayBinResolver.txt" />
     <EmbeddedResource Include="NEXUS.Extention.Beta.dll" LogicalName="NEXUS.Extention.Beta.dll" />
