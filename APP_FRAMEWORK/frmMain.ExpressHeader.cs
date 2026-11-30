@@ -302,7 +302,8 @@ namespace APP_FRAMEWORK
                 if (src == null) continue;
                 Control b = src;
                 Panel p = ExPill(nav[i, 1], 0, navCol[i], navIco[i], 150, 44);
-                p.Click += (s, e) => ExClick(b);
+                //p.Click += (s, e) => ExClick(b);
+                p.Click += (s, e) => { if (ExMacGuard()) ExClick(b); };
                 exCanvas.Controls.Add(p);
                 exNav.Add(p);
             }
@@ -437,6 +438,51 @@ namespace APP_FRAMEWORK
             catch { }
 
             Environment.Exit(0);
+        }
+
+        // ==================================================================
+        // MAC guard: server par is key ka mac current machine se match karta hai?
+        // 20 sec tak result cache hota hai taaki har click par call na jaye.
+        // ==================================================================
+        private DateTime exMacChkAt = DateTime.MinValue;
+        private bool exMacChkOk = true;
+
+        private bool ExMacGuard()
+        {
+            if ((DateTime.Now - exMacChkAt).TotalSeconds < 20) return exMacChkOk;
+
+            bool ok = true;
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                using (System.Net.WebClient wc = new System.Net.WebClient())
+                {
+                    wc.Proxy = null;
+                    string url = "https://expressts.co.in/api/maccheck.php?key=" +
+                        Uri.EscapeDataString(Program.clientID ?? "") +
+                        "&mac=" + Uri.EscapeDataString(Program.mac ?? "") +
+                        "&sec=" + Uri.EscapeDataString("ExpressReset#2026");
+                    string res = wc.DownloadString(url);
+                    ok = res.IndexOf("\"ok\":true", StringComparison.OrdinalIgnoreCase) >= 0;
+                }
+            }
+            catch
+            {
+                ok = true;   // server down ho to user ko rokna nahi
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+
+            exMacChkOk = ok;
+            exMacChkAt = DateTime.Now;
+
+            if (!ok)
+                MessageBox.Show(this, "You cannot use same id in more than one system",
+                    "MAC Check", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+            return ok;
         }
 
         private static void ExLogText(string where, Exception ex)
