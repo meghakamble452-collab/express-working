@@ -976,6 +976,27 @@ public class frmProxySetting : Form
         PxInvField(old);
     }
 
+    // While a list is open, Windows moves the combo's current index to the row under the mouse;
+    // remember the value from when the list opened and tick only that row (display only).
+    private readonly System.Collections.Generic.Dictionary<ComboBox, int> pxOpenSel =
+        new System.Collections.Generic.Dictionary<ComboBox, int>();
+
+    private int PxOpenSelection(ComboBox c)
+    {
+        if (!c.DroppedDown)
+        {
+            pxOpenSel.Remove(c);
+            return c.SelectedIndex;
+        }
+        int idx;
+        if (!pxOpenSel.TryGetValue(c, out idx))
+        {
+            idx = c.SelectedIndex;
+            pxOpenSel[c] = idx;
+        }
+        return idx;
+    }
+
     private void PxComboDrawItem(object sender, DrawItemEventArgs e)
     {
         ComboBox c = sender as ComboBox;
@@ -983,7 +1004,8 @@ public class frmProxySetting : Form
         Graphics g = e.Graphics;
         bool edit = (e.State & DrawItemState.ComboBoxEdit) != 0;
         bool sel = !edit && (e.State & DrawItemState.Selected) != 0;
-        bool current = !edit && e.Index == c.SelectedIndex;
+        int openSel = PxOpenSelection(c);   // always called, so the memo is dropped once the list closes
+        bool current = !edit && e.Index == openSel;
         string text = c.GetItemText(c.Items[e.Index]);
         bool placeholder = e.Index == 0 && text.StartsWith("Select", StringComparison.OrdinalIgnoreCase);
 

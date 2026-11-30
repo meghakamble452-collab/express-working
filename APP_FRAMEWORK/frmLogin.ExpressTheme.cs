@@ -225,7 +225,7 @@ namespace APP_FRAMEWORK
             // The designer's old "Key" caption (label1) lives inside panel2 at (13,63). In the new field it
             // sat across the box's bottom-left border as a white strip - hide it (purely decorative, no logic).
             label1.Visible = false;
-            panel2.Click += (s, e) => txtLogin.Focus();
+            panel2.MouseDown += ExFieldMouseDown;   // anywhere inside the field box -> caret in the key box
             panel2.MouseEnter += (s, e) => exFieldHover = 1f;
             panel2.MouseLeave += (s, e) => exFieldHover = 0f;
 
@@ -255,7 +255,7 @@ namespace APP_FRAMEWORK
             exFloat.Cursor = Cursors.IBeam;
             ExBuffer(exFloat);
             exFloat.Paint += ExFloatPaint;
-            exFloat.Click += (s, e) => txtLogin.Focus();
+            exFloat.MouseDown += ExFieldMouseDown;
             exFloat.MouseEnter += (s, e) => exFieldHover = 1f;
             exFloat.MouseLeave += (s, e) => exFieldHover = 0f;
             panel2.Controls.Add(exFloat);
@@ -491,6 +491,17 @@ namespace APP_FRAMEWORK
 
         private Size exRegionSize;
         private IntPtr exRegionHandle;
+
+        // Click anywhere inside the painted licence-key box (left gutter, right end, above/below the text,
+        // the floating caption) puts the caret into txtLogin - left of the text -> start, otherwise -> end.
+        private void ExFieldMouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left || txtLogin == null || !txtLogin.Enabled || !txtLogin.Visible) return;
+            Control src = sender as Control;
+            Point p = src == null ? e.Location : panel2.PointToClient(src.PointToScreen(e.Location));
+            txtLogin.Focus();
+            txtLogin.Select(p.X < txtLogin.Left ? 0 : txtLogin.TextLength, 0);
+        }
 
         // Repaint the field chrome but never the TextBox area (repainting it hides / restarts the caret).
         private void ExInvalidateField()

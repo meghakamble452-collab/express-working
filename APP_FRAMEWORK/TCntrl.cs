@@ -3283,6 +3283,27 @@ internal class TCntrl : UserControl
         finally { XtArt.End(g, xs); }
     }
 
+    // While a list is open, Windows moves the combo's current index to the row under the mouse,
+    // so SelectedIndex can't be used to tick the chosen value. Remember the value it had when the
+    // list opened and tick only that row (display only; the real selection is untouched).
+    private readonly Dictionary<ComboBox, int> xtOpenSel = new Dictionary<ComboBox, int>();
+
+    private int XtOpenSelection(ComboBox combo)
+    {
+        if (!combo.DroppedDown)
+        {
+            xtOpenSel.Remove(combo);
+            return combo.SelectedIndex;
+        }
+        int idx;
+        if (!xtOpenSel.TryGetValue(combo, out idx))
+        {
+            idx = combo.SelectedIndex;
+            xtOpenSel[combo] = idx;
+        }
+        return idx;
+    }
+
     private void ByteNovaCombo_DrawItem(object sender, DrawItemEventArgs e)
     {
         ComboBox combo = sender as ComboBox;
@@ -3291,7 +3312,8 @@ internal class TCntrl : UserControl
         Graphics g = e.Graphics;
         bool edit = (e.State & DrawItemState.ComboBoxEdit) != 0;
         bool sel = !edit && (e.State & DrawItemState.Selected) != 0;
-        bool current = !edit && e.Index == combo.SelectedIndex;
+        int openSel = XtOpenSelection(combo);   // always called, so the memo is dropped once the list closes
+        bool current = !edit && e.Index == openSel;
         string itemText = combo.GetItemText(combo.Items[e.Index]);
 
         using (Brush b = new SolidBrush(Color.White))

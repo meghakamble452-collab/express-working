@@ -5478,12 +5478,34 @@ internal class frmAddTkt : Form
     }
 
     // custom dropdown: closed part (text + placeholder + chevron) and the list items
+    // While a list is open, Windows moves the combo's current index to the row under the mouse;
+    // remember the value from when the list opened and tick only that row (display only).
+    private readonly System.Collections.Generic.Dictionary<ComboBox, int> novaOpenSel =
+        new System.Collections.Generic.Dictionary<ComboBox, int>();
+
+    private int NovaOpenSelection(ComboBox cb)
+    {
+        if (!cb.DroppedDown)
+        {
+            novaOpenSel.Remove(cb);
+            return cb.SelectedIndex;
+        }
+        int idx;
+        if (!novaOpenSel.TryGetValue(cb, out idx))
+        {
+            idx = cb.SelectedIndex;
+            novaOpenSel[cb] = idx;
+        }
+        return idx;
+    }
+
     private void NovaComboDraw(object sender, DrawItemEventArgs e)
     {
         ComboBox cb = sender as ComboBox;
         if (cb == null) return;
         Graphics g = e.Graphics;
         bool edit = (e.State & DrawItemState.ComboBoxEdit) == DrawItemState.ComboBoxEdit;
+        int openSel = NovaOpenSelection(cb);   // always called, so the memo is dropped once the list closes
 
         if (edit || e.Index < 0)
         {
@@ -5523,7 +5545,7 @@ internal class frmAddTkt : Form
         // ---- one row of the open list ----
         Rectangle r = e.Bounds;
         bool sel = (e.State & DrawItemState.Selected) == DrawItemState.Selected;   // row under the mouse / keyboard
-        bool current = e.Index == cb.SelectedIndex;                                // value already chosen
+        bool current = e.Index == openSel;                         // value already chosen (not the hovered row)
         using (SolidBrush b = new SolidBrush(NV_Card)) g.FillRectangle(b, r);
 
         if (sel || current)
