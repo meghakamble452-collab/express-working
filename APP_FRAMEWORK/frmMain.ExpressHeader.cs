@@ -270,7 +270,7 @@ namespace APP_FRAMEWORK
             if (resetHit != null)
             {
                 Panel rb = ExPill("", 2, ExCPower, 9, 44, 38);
-                rb.Click += (s, e) => ExClick(resetHit);
+                rb.Click += (s, e) => ExMacResetFlow();
                 exCanvas.Controls.Add(rb);
             }
 
@@ -353,6 +353,90 @@ namespace APP_FRAMEWORK
             {
                 if (exValidityTick != null) { exValidityTick.Stop(); exValidityTick.Dispose(); exValidityTick = null; }
             };
+        }
+
+        // ==================================================================
+        // Power pill = MAC Reset:  confirm -> API reset -> "Your mac has been reset" -> close + relaunch
+        // ==================================================================
+        private bool exMacBusy;
+
+        private void ExMacResetFlow()
+        {
+            if (exMacBusy) return;
+
+            DialogResult q = MessageBox.Show(this,
+                "Tum sach mein MAC clear karna chahte ho??\r\n\r\nMAC reset ke baad software band ho kar dobara khulega, phir se login karna padega.",
+                "Mac Reset", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+
+            if (q != DialogResult.Yes) return;
+
+            exMacBusy = true;
+            try
+            {
+                if (exTip != null) exTip.Visible = false;
+                Cursor = Cursors.WaitCursor;
+                Application.DoEvents();
+
+                string res;
+                using (System.Net.WebClient wc = new System.Net.WebClient())
+                {
+                    wc.Proxy = null;
+                    wc.Headers.Add("Content-Type", "application/x-www-form-urlencoded");
+                    res = wc.UploadString("https://expressts.co.in/api/resetmac.php", "POST",
+                        "key=" + Uri.EscapeDataString(Program.clientID ?? "") +
+                        "&mac=" + Uri.EscapeDataString(Program.mac ?? "") +
+                        "&sec=" + Uri.EscapeDataString("ExpressReset#2026"));
+                }
+
+                Cursor = Cursors.Default;
+
+                if (res != null && res.IndexOf("Success", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    AutoCloseMsgBox.Show("Your mac has been reset", "Mac Reset", 3);
+                    ExCloseAndRelaunch();
+                }
+                else
+                {
+                    exMacBusy = false;
+                    string msg = string.IsNullOrWhiteSpace(res) ? "Server se koi reply nahi mila." : res.Trim();
+                    MessageBox.Show(this, "MAC reset fail hua.\r\n\r\n" + msg, "Mac Reset",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                exMacBusy = false;
+                Cursor = Cursors.Default;
+                MessageBox.Show(this, "MAC reset fail hua.\r\n\r\n" + ex.Message, "Mac Reset",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        // Band karo bilkul cross button ke "Yes" jaisa, phir app dobara launch karo taaki login popup aaye.
+        private void ExCloseAndRelaunch()
+        {
+            try
+            {
+                Program.exitNAME = "2nget";
+                string_0 = "nget";
+            }
+            catch { }
+
+            try
+            {
+                string exe = Application.ExecutablePath;
+                // 2 second ka delay: pehle purana process mar jaye, warna naya process
+                // Program.Main me same-name ka doosra instance dekh kar turant return kar jata hai.
+                System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(
+                    "cmd.exe", "/c ping -n 3 127.0.0.1 >nul & start \"\" \"" + exe + "\"");
+                psi.WorkingDirectory = Application.StartupPath;
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                System.Diagnostics.Process.Start(psi);
+            }
+            catch { }
+
+            Environment.Exit(0);
         }
 
         private static void ExLogText(string where, Exception ex)
@@ -930,7 +1014,7 @@ namespace APP_FRAMEWORK
                 if (under != null && under.Tag is object[] m)
                 {
                     underKind = (int)m[1];
-                    if (underKind == 2) tip = "POWER / RESTART";
+                    if (underKind == 2) tip = "Mac Reset";
                     else if (underKind == 3) tip = "CLOSE";
                     else tip = (string)m[0];
                 }
@@ -2147,6 +2231,27 @@ namespace APP_FRAMEWORK
                 int rad = ExS(10, k);
                 RectangleF rf = new RectangleF(0.5f, dy + 0.5f, p.Width - 1.5f, p.Height - 3.5f);
 
+                // power pill (Mac Reset): light card with a blue outline and a blue "refresh" arrow
+                if (kind == 2)
+                {
+                    Color blue = Color.FromArgb(37, 120, 235);
+                    Color face = dn ? Color.FromArgb(214, 230, 252) : ExMix(Color.White, Color.FromArgb(232, 241, 254), h);
+                    if (!dn)
+                        using (GraphicsPath sp = ExRoundF(new RectangleF(rf.X, rf.Y + 2f, rf.Width, rf.Height), rad))
+                        using (SolidBrush sb = new SolidBrush(Color.FromArgb(hot ? 55 : 30, 30, 70, 140)))
+                            g.FillPath(sb, sp);
+                    using (GraphicsPath path = ExRoundF(rf, rad))
+                    {
+                        using (SolidBrush fb = new SolidBrush(face)) g.FillPath(fb, path);
+                        using (Pen bp = new Pen(hot ? Color.FromArgb(120, 168, 240) : Color.FromArgb(180, 206, 246), hot ? 1.5f : 1.2f))
+                            g.DrawPath(bp, path);
+                    }
+                    int rsz = ExS(22, k);
+                    Rectangle rr = new Rectangle(r.X + (r.Width - rsz) / 2, r.Y + (r.Height - rsz) / 2, rsz, rsz);
+                    ExIcon(g, rr, 17, blue, k);
+                    return;
+                }
+
                 // soft drop shadow (inside the panel bounds, so the transparent corners stay clean)
                 if (!dn)
                     using (GraphicsPath sp = ExRoundF(new RectangleF(rf.X, rf.Y + 2f, rf.Width, rf.Height), rad))
@@ -2313,6 +2418,11 @@ namespace APP_FRAMEWORK
                     case 9: // power
                         g.DrawLine(p, P(12, 2), P(12, 12));
                         g.DrawArc(p, R(3, 4, 18, 18), -50, 280);
+                        break;
+                    case 17: // rotate-ccw (refresh)
+                        g.DrawArc(p, R(3, 3, 18, 18), -135, 315);
+                        g.DrawLine(p, P(5.64f, 5.64f), P(3, 8));
+                        g.DrawLines(p, new[] { P(3, 3), P(3, 8), P(8, 8) });
                         break;
                     case 10: // x (a touch bolder so the close button reads instantly)
                         using (Pen t = new Pen(col, Math.Max(1.8f, 2.6f * s)))

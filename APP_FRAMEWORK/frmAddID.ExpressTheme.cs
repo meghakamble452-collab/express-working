@@ -277,15 +277,27 @@ public partial class frmAddID
                 g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(247, 251, 255);
                 g.AlternatingRowsDefaultCellStyle.ForeColor = Color.FromArgb(24, 46, 74);
 
-                foreach (DataGridViewColumn col in g.Columns)
+                // table look: one-line headers, roomy rows, no cell grid lines (rows get a soft divider)
+                g.CellBorderStyle = DataGridViewCellBorderStyle.None;
+                g.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+                g.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
+                g.ColumnHeadersHeight = ExPx(42);
+                g.RowTemplate.Height = ExPx(44);
+
+                if (!exHistHooked)
                 {
-                    col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-                    col.MinimumWidth = ExPx(62);
-                    string n = col.Name.ToLower();
-                    if (n.Contains("pnr") || n.Contains("from") || n.Contains("to") || n.Contains("train")) col.FillWeight = 72;
-                    else if (n.Contains("date")) col.FillWeight = 110;
-                    else col.FillWeight = 82;
+                    exHistHooked = true;
+                    // the rows are bound later (and the binding sets its own column sizing),
+                    // so the display layout is re-applied whenever the grid gets its data
+                    g.DataBindingComplete += delegate { ExHistColumns(g); };
+                    tabHistory.VisibleChanged += delegate { if (tabHistory.Visible) ExHistColumns(g); };
+                    g.CellPainting += ExHistCellPaint;
+                    g.Paint += ExHistEmptyPaint;
+                    g.CellMouseEnter += ExHistCellEnter;
+                    g.CellMouseLeave += ExHistCellLeave;
+                    g.CurrentCellChanged += delegate { g.Invalidate(); };
                 }
+                ExHistColumns(g);
                 g.Invalidate();
             }
         }
@@ -294,6 +306,178 @@ public partial class frmAddID
         {
             exHistTitle.SetBounds(ExPx(8), ExPx(6), Math.Max(ExPx(60), tabHistory.ClientSize.Width - ExPx(16)), ExPx(30));
             exHistTitle.BringToFront();
+        }
+    }
+
+    // ---------------- ticket-history table (display only) ----------------
+    private bool exHistHooked;
+    private Point exHistHot = new Point(-1, -1);
+
+    private static bool ExHistIsAction(int col) { return col == 7 || col == 8; }
+
+    // Every column fills the width, but never gets narrower than its header or its longest value.
+    private void ExHistColumns(DataGridView g)
+    {
+        if (g == null || g.IsDisposed || g.Columns.Count == 0) return;
+        try
+        {
+            Font hf = g.ColumnHeadersDefaultCellStyle.Font ?? g.Font;
+            Font cf = g.DefaultCellStyle.Font ?? g.Font;
+            float[] weights = { 48, 100, 72, 72, 84, 128, 128, 86, 92 };
+
+            g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            g.ColumnHeadersHeight = ExPx(42);
+            foreach (DataGridViewRow row in g.Rows) if (row.Height != ExPx(44)) row.Height = ExPx(44);
+
+            foreach (DataGridViewColumn col in g.Columns)
+            {
+                int i = col.Index;
+                int need = TextRenderer.MeasureText(col.HeaderText ?? "", hf).Width;
+                foreach (DataGridViewRow row in g.Rows)
+                {
+                    object v = row.Cells[i].FormattedValue;
+                    int w = TextRenderer.MeasureText(Convert.ToString(v), cf).Width + (ExHistIsAction(i) ? ExPx(22) : 0);
+                    if (w > need) need = w;
+                }
+                col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                col.MinimumWidth = Math.Max(ExPx(48), need + ExPx(26));
+                col.FillWeight = i < weights.Length ? weights[i] : 90;
+                col.HeaderCell.Style.WrapMode = DataGridViewTriState.False;
+
+                bool centre = i == 0 || ExHistIsAction(i);
+                col.DefaultCellStyle.Alignment = centre ? DataGridViewContentAlignment.MiddleCenter : DataGridViewContentAlignment.MiddleLeft;
+                col.DefaultCellStyle.Padding = centre ? Padding.Empty : new Padding(ExPx(12), 0, ExPx(6), 0);
+            }
+            g.Invalidate();
+        }
+        catch { }
+    }
+
+    private void ExHistCellPaint(object sender, DataGridViewCellPaintingEventArgs e)
+    {
+        DataGridView g = sender as DataGridView;
+        if (g == null || e.ColumnIndex < 0) return;
+        try
+        {
+            Graphics gr = e.Graphics;
+            Rectangle b = e.CellBounds;
+            bool centre = e.ColumnIndex == 0 || ExHistIsAction(e.ColumnIndex);
+            TextFormatFlags tf = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix |
+                                 (centre ? TextFormatFlags.HorizontalCenter : TextFormatFlags.Left);
+
+            gr.SmoothingMode = SmoothingMode.None;
+
+            if (e.RowIndex == -1)
+            {
+                using (SolidBrush hb = new SolidBrush(Color.FromArgb(232, 241, 253)))
+                    gr.FillRectangle(hb, b);
+                using (Pen hp = new Pen(Color.FromArgb(196, 216, 243)))
+                    gr.DrawLine(hp, b.Left, b.Bottom - 1, b.Right, b.Bottom - 1);
+
+                Rectangle tr = centre ? b : new Rectangle(b.X + ExPx(12), b.Y, Math.Max(1, b.Width - ExPx(18)), b.Height);
+                TextRenderer.DrawText(gr, Convert.ToString(e.FormattedValue), g.ColumnHeadersDefaultCellStyle.Font ?? g.Font,
+                    tr, Color.FromArgb(30, 58, 110), tf);
+                e.Handled = true;
+                return;
+            }
+            if (e.RowIndex < 0) return;
+
+            bool cur = g.CurrentCell != null && g.CurrentCell.RowIndex == e.RowIndex;
+            Color bg = cur ? Color.FromArgb(226, 238, 255)
+                     : (e.RowIndex % 2 == 1 ? Color.FromArgb(248, 251, 255) : Color.White);
+            using (SolidBrush rb = new SolidBrush(bg))
+                gr.FillRectangle(rb, b);
+            using (Pen dp = new Pen(Color.FromArgb(232, 239, 249)))
+                gr.DrawLine(dp, b.Left, b.Bottom - 1, b.Right, b.Bottom - 1);
+
+            string txt = Convert.ToString(e.FormattedValue);
+            Font cf = g.DefaultCellStyle.Font ?? g.Font;
+
+            if (ExHistIsAction(e.ColumnIndex))
+            {
+                // Print / Get SMS shown as a small pill button (clicking its text works exactly as before)
+                bool hot = exHistHot.X == e.ColumnIndex && exHistHot.Y == e.RowIndex;
+                Color accent = e.ColumnIndex == 7 ? Color.FromArgb(37, 99, 235) : Color.FromArgb(13, 148, 136);
+                Size ts = TextRenderer.MeasureText(txt, cf);
+                int pw = Math.Min(b.Width - ExPx(8), ts.Width + ExPx(22));
+                int ph = Math.Min(b.Height - ExPx(10), ExPx(28));
+                Rectangle pr = new Rectangle(b.X + (b.Width - pw) / 2, b.Y + (b.Height - ph) / 2, pw, ph);
+
+                gr.SmoothingMode = SmoothingMode.AntiAlias;
+                using (GraphicsPath pp = ExHistRound(pr, ph / 2))
+                {
+                    Color fill = hot ? accent : Color.FromArgb(
+                        accent.R + (255 - accent.R) * 88 / 100,
+                        accent.G + (255 - accent.G) * 88 / 100,
+                        accent.B + (255 - accent.B) * 88 / 100);
+                    using (SolidBrush pb = new SolidBrush(fill)) gr.FillPath(pb, pp);
+                    using (Pen pe = new Pen(Color.FromArgb(hot ? 255 : 90, accent))) gr.DrawPath(pe, pp);
+                }
+                gr.SmoothingMode = SmoothingMode.None;
+                TextRenderer.DrawText(gr, txt, cf, pr, hot ? Color.White : accent,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            }
+            else
+            {
+                Rectangle tr = centre ? b : new Rectangle(b.X + ExPx(12), b.Y, Math.Max(1, b.Width - ExPx(18)), b.Height);
+                Color fc = e.ColumnIndex == 0 ? Color.FromArgb(110, 128, 156) : Color.FromArgb(24, 46, 74);
+                TextRenderer.DrawText(gr, txt, cf, tr, fc, tf);
+            }
+            e.Handled = true;
+        }
+        catch { }
+    }
+
+    private static GraphicsPath ExHistRound(Rectangle r, int rad)
+    {
+        GraphicsPath p = new GraphicsPath();
+        int d = Math.Max(2, Math.Min(rad * 2, Math.Min(r.Width, r.Height)));
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    private void ExHistCellEnter(object sender, DataGridViewCellEventArgs e)
+    {
+        DataGridView g = sender as DataGridView;
+        if (g == null) return;
+        bool act = e.RowIndex >= 0 && ExHistIsAction(e.ColumnIndex);
+        g.Cursor = act ? Cursors.Hand : Cursors.Default;
+        exHistHot = act ? new Point(e.ColumnIndex, e.RowIndex) : new Point(-1, -1);
+        if (act) g.InvalidateCell(e.ColumnIndex, e.RowIndex);
+    }
+
+    private void ExHistCellLeave(object sender, DataGridViewCellEventArgs e)
+    {
+        DataGridView g = sender as DataGridView;
+        if (g == null) return;
+        if (exHistHot.X == e.ColumnIndex && exHistHot.Y == e.RowIndex)
+        {
+            exHistHot = new Point(-1, -1);
+            if (e.RowIndex >= 0 && e.ColumnIndex >= 0) g.InvalidateCell(e.ColumnIndex, e.RowIndex);
+        }
+        g.Cursor = Cursors.Default;
+    }
+
+    // empty table: a friendly message instead of a blank white box
+    private void ExHistEmptyPaint(object sender, PaintEventArgs e)
+    {
+        DataGridView g = sender as DataGridView;
+        if (g == null || g.Rows.Count > 0 || g.Columns.Count == 0) return;
+        Rectangle r = new Rectangle(0, g.ColumnHeadersHeight, g.ClientSize.Width, Math.Max(ExPx(60), g.ClientSize.Height - g.ColumnHeadersHeight));
+        using (Font f1 = ExPxFont("Segoe UI Semibold", 15f, FontStyle.Bold))
+        using (Font f2 = ExPxFont("Segoe UI", 12f, FontStyle.Regular))
+        {
+            int h1 = TextRenderer.MeasureText("A", f1).Height, h2 = TextRenderer.MeasureText("A", f2).Height;
+            int y = r.Y + (r.Height - h1 - h2 - ExPx(6)) / 2;
+            TextRenderer.DrawText(e.Graphics, "No ticket history yet", f1,
+                new Rectangle(r.X, y, r.Width, h1), Color.FromArgb(60, 86, 126), TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(e.Graphics, "Is IRCTC ID se book hue tickets yahan dikhenge", f2,
+                new Rectangle(r.X, y + h1 + ExPx(6), r.Width, h2), Color.FromArgb(130, 146, 170), TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
         }
     }
 
