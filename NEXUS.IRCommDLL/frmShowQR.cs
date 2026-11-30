@@ -104,6 +104,42 @@ public class frmShowQR : Form
         int qPhase = 0;             // scan-marker animation phase
         int qModPx = 0;             // module size (px) of the rebuilt QR
         int qBuiltFor = -1;         // box size the cache was built for
+        int qCodeOff = 0;           // white margin (px) between the box edge and the code in qCrisp
+        Rectangle qInk = Rectangle.Empty;   // dark-pixel bounds of the source image (fallback path)
+
+        // Bounds of the dark pixels of an image (= the QR code without the server's own white margin).
+        Func<Image, Rectangle> inkBounds = (img) =>
+        {
+            if (img == null) return Rectangle.Empty;
+            using (Bitmap src = new Bitmap(img.Width, img.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            {
+                using (Graphics sg = Graphics.FromImage(src))
+                {
+                    sg.Clear(Color.White);
+                    sg.DrawImage(img, new Rectangle(0, 0, img.Width, img.Height));
+                }
+                int w = src.Width, h = src.Height;
+                int[] px = new int[w * h];
+                System.Drawing.Imaging.BitmapData bd = src.LockBits(new Rectangle(0, 0, w, h),
+                    System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                try { Marshal.Copy(bd.Scan0, px, 0, px.Length); }
+                finally { src.UnlockBits(bd); }
+                int minX = w, minY = h, maxX = -1, maxY = -1;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        int c = px[y * w + x];
+                        if ((((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000 < 128)
+                        {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                return maxX < 0 ? new Rectangle(0, 0, w, h) : Rectangle.FromLTRB(minX, minY, maxX + 1, maxY + 1);
+            }
+        };
         float qMarkX = 9;           // x of the left scan marker (for cheap invalidation)
 
         // Builds a perfectly sharp QR bitmap from whatever image the server sent.
@@ -213,18 +249,30 @@ public class frmShowQR : Form
 
                 // `avail` = full white square (QR box + the white card padding around it);
                 // the code plus a 4-module quiet zone on every side must fit inside it.
-                int total = n + 8;                                   // quiet zone: 4 modules each side
-                int scale = Math.Max(1, avail / total);
-                qModPx = scale;
-                Bitmap outB = new Bitmap(total * scale, total * scale, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                // The code now FILLS the white square: the bitmap is the PictureBox itself and the
+                // code is drawn edge-to-edge inside a slim white margin (card ring + margin ~ 4 modules,
+                // the scanner's quiet zone). Module edges are rounded per module, so every module stays
+                // a solid hard-edged square (sizes differ by at most 1px - invisible, scans the same).
+                int boxPx = Math.Max(n + 2, avail - 2 * qS(3));
+                int m = Math.Min(qS(12), boxPx / 10);
+                int C = Math.Max(n, boxPx - 2 * m);
+                qModPx = Math.Max(1, C / n);
+                qCodeOff = m;
+                Bitmap outB = new Bitmap(boxPx, boxPx, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
                 using (Graphics og = Graphics.FromImage(outB))
                 {
                     og.Clear(Color.White);
                     og.SmoothingMode = SmoothingMode.None;
                     for (int j = 0; j < n; j++)
+                    {
+                        int y0 = m + (int)Math.Round((double)j * C / n), y1 = m + (int)Math.Round((double)(j + 1) * C / n);
                         for (int i = 0; i < n; i++)
                             if (grid[i, j])
-                                og.FillRectangle(Brushes.Black, (i + 4) * scale, (j + 4) * scale, scale, scale);
+                            {
+                                int x0 = m + (int)Math.Round((double)i * C / n), x1 = m + (int)Math.Round((double)(i + 1) * C / n);
+                                og.FillRectangle(Brushes.Black, x0, y0, x1 - x0, y1 - y0);
+                            }
+                    }
                 }
                 return outB;
             }
@@ -249,6 +297,8 @@ public class frmShowQR : Form
                 qBuiltFor = avail;
                 qModPx = 0;
                 try { qCrisp = buildCrisp(img, avail); } catch { qCrisp = null; }
+                qInk = Rectangle.Empty;
+                if (qCrisp == null && img != null) { try { qInk = inkBounds(img); } catch { qInk = Rectangle.Empty; } }
             }
 
             Rectangle code;
@@ -260,20 +310,20 @@ public class frmShowQR : Form
                 // centred; the bitmap's own white border (4 modules) may overlap the white card padding
                 int bx = (W - qCrisp.Width) / 2, by = (H - qCrisp.Height) / 2;
                 g.DrawImageUnscaled(qCrisp, bx, by);
-                int q4 = 4 * qModPx;
-                code = new Rectangle(bx + q4, by + q4, qCrisp.Width - 2 * q4, qCrisp.Height - 2 * q4);
+                code = new Rectangle(bx + qCodeOff, by + qCodeOff, qCrisp.Width - 2 * qCodeOff, qCrisp.Height - 2 * qCodeOff);
             }
             else if (img != null)
             {
-                // Fallback (not verified as a plain QR): integer upscale if it fits, otherwise fit,
-                // always nearest-neighbour so edges stay hard. The image keeps its own margin.
-                int k = Math.Max(img.Width, img.Height) <= side ? side / Math.Max(img.Width, img.Height) : 0;
-                Size sz = k >= 1
-                    ? new Size(img.Width * k, img.Height * k)
-                    : new Size((int)(img.Width * (double)side / Math.Max(img.Width, img.Height)),
-                               (int)(img.Height * (double)side / Math.Max(img.Width, img.Height)));
+                // Fallback (e.g. a QR with a logo in the middle): the server's own white margin is
+                // cropped off and the code itself is fitted to the white square with the same slim
+                // margin, nearest-neighbour so edges stay hard.
+                Rectangle ink = qInk.Width > 0 && qInk.Height > 0 ? qInk : new Rectangle(0, 0, img.Width, img.Height);
+                int m = Math.Min(qS(12), side / 10);
+                int fit = Math.Max(1, side - 2 * m);
+                double sc = (double)fit / Math.Max(ink.Width, ink.Height);
+                Size sz = new Size((int)Math.Round(ink.Width * sc), (int)Math.Round(ink.Height * sc));
                 code = new Rectangle((W - sz.Width) / 2, (H - sz.Height) / 2, sz.Width, sz.Height);
-                g.DrawImage(img, code);
+                g.DrawImage(img, code, ink, GraphicsUnit.Pixel);
             }
             else
             {

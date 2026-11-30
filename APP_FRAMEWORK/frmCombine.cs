@@ -420,18 +420,27 @@ public class frmCombine : Form
 
     private void FitFormHeight()
     {
+        // height of the tab that is open right now (Net Banking is short, Credit Card is long);
+        // falls back to the tallest tab only while no tab is marked visible yet
         int need = 0;
-        foreach (TabPlan p in _plans.Values) need = Math.Max(need, p.Needed);
+        foreach (TabPlan p in _plans.Values)
+            if (p.Tab != null && WantsVisible(p.Tab)) need = Math.Max(need, p.Needed);
+        if (need <= 0)
+            foreach (TabPlan p in _plans.Values) need = Math.Max(need, p.Needed);
         if (need <= 0) return;
 
         // header 48 + strip 56 + gap = 118, body padding 16*2, bottom margin 20
         int want = S(118) + S(32) + need + S(20);
         Rectangle wa = Screen.FromControl(this).WorkingArea;
         want = Math.Min(want, wa.Height - S(20));
-        if (want <= ClientSize.Height) return;
+        if (want == ClientSize.Height) return;
 
+        // exactly as tall as the content (grows AND shrinks), keeping the popup's centre in place
+        int oldH = Height;
         ClientSize = new Size(ClientSize.Width, want);
+        if (Visible) Top += (oldH - Height) / 2;
         if (Visible && Bottom > wa.Bottom) Top = Math.Max(wa.Top, wa.Bottom - Height);
+        if (Visible && Top < wa.Top) Top = wa.Top;
     }
 
     // ---------- close button ----------
@@ -941,6 +950,7 @@ public class frmCombine : Form
                     Rectangle nb = new Rectangle(S(b.X), S(b.Y), S(b.Width), S(b.Height));
                     if (kv.Key.Bounds != nb) kv.Key.SetBounds(nb.X, nb.Y, nb.Width, nb.Height);
                 }
+                if (!LayoutListCard(plan, h)) LayoutHostButtons(h);
                 h.BringToFront();
                 h.Invalidate();
                 leftLimit = h.Left - S(22);
@@ -1041,7 +1051,7 @@ public class frmCombine : Form
                 Button s = plan.Save;
                 if (s.Parent != tab) { s.Parent.Controls.Remove(s); tab.Controls.Add(s); }
                 int saveH = S(SAVE_H);
-                int sy = Math.Max(y + S(8), tab.ClientSize.Height - pad - saveH);
+                int sy = y + S(6);                       // right under the last row (Show Password), no empty gap
                 s.Anchor = AnchorStyles.Top | AnchorStyles.Left;
                 s.SetBounds(pad, sy, Math.Max(S(200), leftLimit - pad), saveH);
                 SetFont(s, "Segoe UI Semibold", 10.5f, FontStyle.Bold);
@@ -1050,7 +1060,19 @@ public class frmCombine : Form
             }
 
             int need = y + pad;
-            if (plan.ListHost != null) need = Math.Max(need, plan.ListHost.Bottom + pad);
+            if (plan.ListHost != null)
+            {
+                // the saved-list card ends level with the Save button (no taller than the form part)
+                Control h = plan.ListHost;
+                int hb = Math.Max(h.Top + S(200), y);
+                if (h.Height != hb - h.Top)
+                {
+                    h.Height = hb - h.Top;
+                    LayoutListCard(plan, h);
+                    h.Invalidate();
+                }
+                need = Math.Max(need, h.Bottom + pad);
+            }
             plan.Needed = need;
         }
         finally
@@ -1058,6 +1080,345 @@ public class frmCombine : Form
             tab.ResumeLayout(false);
             _applying = false;
             tab.Invalidate(true);
+        }
+    }
+
+    // ================= saved-list card =================
+    // Header: title + one "Delete All" button (trash icon). Each list row is a rounded card with
+    // the saved name and its own Edit / Delete icon buttons. A row icon selects that row and raises
+    // the tab's EXISTING Edit / Delete button click (same handlers, same SelectedIndex checks);
+    // those two buttons are only parked out of sight, never removed or changed.
+    private sealed class ListCard
+    {
+        public ListBox List;
+        public Control Host;
+        public Button Edit, Del, DelAll;
+        public string Title;
+        public int Hot = -1, HotPart;          // HotPart: 0 row, 1 edit icon, 2 delete icon
+        public bool DelAllHot, DelAllDown;
+    }
+
+    private readonly Dictionary<ListBox, ListCard> _cards = new Dictionary<ListBox, ListCard>();
+    private readonly Dictionary<Control, ListCard> _cardByHost = new Dictionary<Control, ListCard>();
+
+    private bool LayoutListCard(TabPlan plan, Control h)
+    {
+        ListBox lb = plan.ListCtl;
+        if (lb == null || lb.IsDisposed || lb.Parent != h) return false;
+
+        Button edit = null, del = null, delAll = null;
+        foreach (Control c in h.Controls)
+        {
+            Button b = c as Button;
+            if (b == null || !WantsVisible(b)) continue;
+            string t = (b.Text ?? "").Replace("&", "").ToUpperInvariant();
+            if (t.Contains("DEL") && t.Contains("ALL")) delAll = b;
+            else if (t.Contains("DEL")) del = b;
+            else if (t.Contains("EDIT")) edit = b;
+        }
+        if (edit == null && del == null && delAll == null) return false;
+
+        ListCard st;
+        if (!_cards.TryGetValue(lb, out st))
+        {
+            st = new ListCard { List = lb, Host = h };
+            st.Title = plan.Tab == tabDebitCard ? "SAVED DEBIT CARDS"
+                     : plan.Tab == tabCreditCard ? "SAVED CREDIT CARDS" : "SAVED NET BANKING";
+            _cards[lb] = st;
+            _cardByHost[h] = st;
+            lb.BorderStyle = BorderStyle.None;
+            lb.IntegralHeight = false;
+            lb.DrawMode = DrawMode.OwnerDrawFixed;
+            lb.DrawItem += CardDrawItem;
+            lb.MouseMove += CardMouseMove;
+            lb.MouseLeave += CardMouseLeave;
+            lb.MouseClick += CardMouseClick;
+            lb.Resize += delegate { lb.Invalidate(); };
+            h.Paint += CardHeaderPaint;
+        }
+        st.Edit = edit; st.Del = del;
+        if (st.DelAll != delAll)
+        {
+            st.DelAll = delAll;
+            if (delAll != null)
+            {
+                delAll.Paint += DelAllPaint;
+                delAll.MouseEnter += delegate { st.DelAllHot = true; delAll.Invalidate(); };
+                delAll.MouseLeave += delegate { st.DelAllHot = false; st.DelAllDown = false; delAll.Invalidate(); };
+                delAll.MouseDown += delegate (object s, MouseEventArgs me) { if (me.Button == MouseButtons.Left) { st.DelAllDown = true; delAll.Invalidate(); } };
+                delAll.MouseUp += delegate { st.DelAllDown = false; if (!delAll.IsDisposed) delAll.Invalidate(); };
+            }
+        }
+
+        int pad = S(12), headH = S(40);
+        // the per-row icons replace the old Edit / Delete buttons: park them outside the card
+        if (edit != null) edit.SetBounds(-S(4000), 0, edit.Width, edit.Height);
+        if (del != null) del.SetBounds(-S(4000), 0, del.Width, del.Height);
+        if (delAll != null)
+        {
+            Font f = PtFont("Segoe UI Semibold", 9f, FontStyle.Regular);
+            int w = TextRenderer.MeasureText("Delete All", f).Width + S(14) + S(8) + S(20);
+            f.Dispose();
+            int bh = S(30);
+            delAll.SetBounds(h.ClientSize.Width - pad - w, pad + (headH - bh) / 2, w, bh);
+            delAll.BringToFront();
+        }
+
+        if (lb.BackColor != Color.White) lb.BackColor = Color.White;
+        if (lb.BorderStyle != BorderStyle.None) lb.BorderStyle = BorderStyle.None;
+        int ih = S(46);
+        if (lb.ItemHeight != ih) lb.ItemHeight = ih;
+        lb.SetBounds(pad - S(2), pad + headH + S(6), h.ClientSize.Width - (pad - S(2)) * 2,
+            Math.Max(S(60), h.ClientSize.Height - (pad + headH + S(6)) - pad));
+        lb.Invalidate();
+        return true;
+    }
+
+    private void CardHeaderPaint(object sender, PaintEventArgs e)
+    {
+        Control h = sender as Control;
+        ListCard st;
+        if (h == null || !_cardByHost.TryGetValue(h, out st)) return;
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        int pad = S(12), headH = S(40);
+        // small bhagwa accent + title
+        using (GraphicsPath ap = RoundPath(new Rectangle(pad, pad + (headH - S(16)) / 2, S(4), S(16)), S(2)))
+        using (SolidBrush ab = new SolidBrush(COrange)) g.FillPath(ab, ap);
+        using (Font tf = PtFont("Segoe UI", 9.5f, FontStyle.Bold))
+            TextRenderer.DrawText(g, st.Title, tf, new Rectangle(pad + S(12), pad, h.ClientSize.Width - pad * 2 - S(140), headH), CInk,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        using (Pen lp = new Pen(Color.FromArgb(230, 236, 245), 1f))
+            g.DrawLine(lp, pad, pad + headH + S(2), h.ClientSize.Width - pad, pad + headH + S(2));
+    }
+
+    private void DelAllPaint(object sender, PaintEventArgs e)
+    {
+        Button b = sender as Button;
+        if (b == null) return;
+        ListCard st = null;
+        foreach (ListCard c in _cards.Values) if (c.DelAll == b) { st = c; break; }
+        bool hot = st != null && st.DelAllHot, down = st != null && st.DelAllDown;
+        Graphics g = e.Graphics;
+        g.Clear(b.Parent != null ? b.Parent.BackColor : Color.White);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        Color red = Color.FromArgb(220, 38, 38);
+        Color fill = down ? Color.FromArgb(254, 202, 202) : hot ? Color.FromArgb(254, 226, 226) : Color.FromArgb(254, 242, 242);
+        Rectangle r = new Rectangle(0, down ? 1 : 0, b.Width - 1, b.Height - 2);
+        using (GraphicsPath p = RoundPath(r, S(8)))
+        {
+            using (SolidBrush fb = new SolidBrush(fill)) g.FillPath(fb, p);
+            using (Pen pp = new Pen(hot ? Color.FromArgb(248, 113, 113) : Color.FromArgb(252, 165, 165), 1f)) g.DrawPath(pp, p);
+        }
+        using (Font f = PtFont("Segoe UI Semibold", 9f, FontStyle.Regular))
+        {
+            Size ts = TextRenderer.MeasureText("Delete All", f, Size.Empty, TextFormatFlags.NoPadding);
+            int isz = S(14), gap = S(7);
+            int x = (b.Width - (isz + gap + ts.Width)) / 2, cy = r.Y + r.Height / 2;
+            CardTrash(g, new RectangleF(x, cy - isz / 2f, isz, isz), red);
+            TextRenderer.DrawText(g, "Delete All", f, new Rectangle(x + isz + gap, r.Y, ts.Width + S(4), r.Height), red,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+    }
+
+    private void CardIconRects(Rectangle item, out Rectangle editR, out Rectangle delR)
+    {
+        int d = S(30), gap = S(6);
+        int cy = item.Y + item.Height / 2;
+        delR = new Rectangle(item.Right - S(10) - d, cy - d / 2, d, d);
+        editR = new Rectangle(delR.X - gap - d, cy - d / 2, d, d);
+    }
+
+    private void CardDrawItem(object sender, DrawItemEventArgs e)
+    {
+        ListBox lb = sender as ListBox;
+        ListCard st;
+        if (lb == null || !_cards.TryGetValue(lb, out st)) return;
+        Graphics g = e.Graphics;
+        g.FillRectangle(Brushes.White, e.Bounds);
+        if (e.Index < 0 || e.Index >= lb.Items.Count) return;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        string text = Convert.ToString(lb.Items[e.Index]) ?? "";
+        bool sel = (e.State & DrawItemState.Selected) != 0;
+        bool hot = st.Hot == e.Index;
+        Rectangle card = new Rectangle(e.Bounds.X + S(2), e.Bounds.Y + S(3), e.Bounds.Width - S(4) - 1, e.Bounds.Height - S(6) - 1);
+        Color fill = sel ? Color.FromArgb(255, 247, 237) : hot ? Color.FromArgb(240, 246, 255) : Color.FromArgb(248, 250, 253);
+        Color edge = sel ? Color.FromArgb(253, 186, 116) : hot ? Color.FromArgb(191, 219, 254) : Color.FromArgb(226, 232, 240);
+        using (GraphicsPath p = RoundPath(card, S(9)))
+        {
+            using (SolidBrush fb = new SolidBrush(fill)) g.FillPath(fb, p);
+            using (Pen ep = new Pen(edge, 1f)) g.DrawPath(ep, p);
+        }
+
+        // avatar: first letter in a bhagwa-tinted circle
+        int av = S(28);
+        Rectangle ar = new Rectangle(card.X + S(9), card.Y + (card.Height - av) / 2, av, av);
+        using (SolidBrush abr = new SolidBrush(sel ? COrange : Color.FromArgb(255, 237, 213))) g.FillEllipse(abr, ar);
+        string ini = text.Trim().Length > 0 ? text.Trim().Substring(0, 1).ToUpperInvariant() : "?";
+        using (Font af = PtFont("Segoe UI", 9.5f, FontStyle.Bold))
+            TextRenderer.DrawText(g, ini, af, ar, sel ? Color.White : Color.FromArgb(194, 65, 12),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+        Rectangle editR, delR;
+        CardIconRects(e.Bounds, out editR, out delR);
+
+        // name (before the first "_") on top, the rest below in muted text
+        string main = text, sub = "";
+        int us = text.IndexOf('_');
+        if (us > 0 && us < text.Length - 1) { main = text.Substring(0, us); sub = text.Substring(us + 1); }
+        int tx = ar.Right + S(10);
+        int tw = Math.Max(S(20), editR.X - S(8) - tx);
+        const TextFormatFlags TF = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
+                                   TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+        using (Font mf = PtFont("Segoe UI Semibold", 9.5f, FontStyle.Regular))
+        using (Font sf = PtFont("Segoe UI", 8f, FontStyle.Regular))
+        {
+            if (sub.Length == 0)
+                TextRenderer.DrawText(g, main, mf, new Rectangle(tx, card.Y, tw, card.Height), CInk, TF);
+            else
+            {
+                int mh = mf.Height, sh = sf.Height, top = card.Y + (card.Height - (mh + sh)) / 2;
+                TextRenderer.DrawText(g, main, mf, new Rectangle(tx, top, tw, mh), CInk, TF);
+                TextRenderer.DrawText(g, sub, sf, new Rectangle(tx, top + mh, tw, sh), Color.FromArgb(100, 116, 139), TF);
+            }
+        }
+
+        // edit / delete icon buttons
+        bool eh = hot && st.HotPart == 1, dh = hot && st.HotPart == 2;
+        Color blue = Color.FromArgb(37, 99, 235), red = Color.FromArgb(220, 38, 38);
+        if (st.Edit != null)
+        {
+            using (SolidBrush b = new SolidBrush(eh ? blue : Color.FromArgb(219, 234, 254))) g.FillEllipse(b, editR);
+            CardPencil(g, RectangleF.Inflate(editR, -S(8.5f), -S(8.5f)), eh ? Color.White : blue);
+        }
+        if (st.Del != null)
+        {
+            using (SolidBrush b = new SolidBrush(dh ? red : Color.FromArgb(254, 226, 226))) g.FillEllipse(b, delR);
+            CardTrash(g, RectangleF.Inflate(delR, -S(8.5f), -S(8.5f)), dh ? Color.White : red);
+        }
+    }
+
+    private void CardPencil(Graphics g, RectangleF r, Color c)
+    {
+        float x = r.X, y = r.Y, w = r.Width, h = r.Height;
+        using (Pen p = new Pen(c, Math.Max(1.4f, 1.7f * _k)))
+        {
+            p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
+            g.DrawPolygon(p, new[] { new PointF(x + w * 0.70f, y + h * 0.06f), new PointF(x + w * 0.94f, y + h * 0.30f),
+                new PointF(x + w * 0.34f, y + h * 0.90f), new PointF(x + w * 0.06f, y + h * 0.94f), new PointF(x + w * 0.10f, y + h * 0.66f) });
+            g.DrawLine(p, x + w * 0.58f, y + h * 0.18f, x + w * 0.82f, y + h * 0.42f);
+        }
+    }
+
+    private void CardTrash(Graphics g, RectangleF r, Color c)
+    {
+        float x = r.X, y = r.Y, w = r.Width, h = r.Height;
+        using (Pen p = new Pen(c, Math.Max(1.4f, 1.6f * _k)))
+        {
+            p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
+            g.DrawLine(p, x, y + h * 0.2f, x + w, y + h * 0.2f);
+            g.DrawLine(p, x + w * 0.36f, y + h * 0.02f, x + w * 0.64f, y + h * 0.02f);
+            g.DrawPolygon(p, new[] { new PointF(x + w * 0.14f, y + h * 0.3f), new PointF(x + w * 0.86f, y + h * 0.3f),
+                new PointF(x + w * 0.76f, y + h), new PointF(x + w * 0.24f, y + h) });
+            g.DrawLine(p, x + w * 0.42f, y + h * 0.46f, x + w * 0.42f, y + h * 0.82f);
+            g.DrawLine(p, x + w * 0.58f, y + h * 0.46f, x + w * 0.58f, y + h * 0.82f);
+        }
+    }
+
+    private void CardMouseMove(object sender, MouseEventArgs e)
+    {
+        ListBox lb = sender as ListBox;
+        ListCard st;
+        if (lb == null || !_cards.TryGetValue(lb, out st)) return;
+        int idx = lb.IndexFromPoint(e.Location);
+        int part = 0;
+        if (idx >= 0 && idx < lb.Items.Count)
+        {
+            Rectangle ir = lb.GetItemRectangle(idx);
+            if (!ir.Contains(e.Location)) idx = -1;
+            else
+            {
+                Rectangle er, dr;
+                CardIconRects(ir, out er, out dr);
+                if (st.Edit != null && er.Contains(e.Location)) part = 1;
+                else if (st.Del != null && dr.Contains(e.Location)) part = 2;
+            }
+        }
+        else idx = -1;
+        lb.Cursor = part != 0 ? Cursors.Hand : Cursors.Default;
+        if (idx == st.Hot && part == st.HotPart) return;
+        int old = st.Hot;
+        st.Hot = idx; st.HotPart = part;
+        if (old >= 0 && old < lb.Items.Count) lb.Invalidate(lb.GetItemRectangle(old));
+        if (idx >= 0) lb.Invalidate(lb.GetItemRectangle(idx));
+    }
+
+    private void CardMouseLeave(object sender, EventArgs e)
+    {
+        ListBox lb = sender as ListBox;
+        ListCard st;
+        if (lb == null || !_cards.TryGetValue(lb, out st)) return;
+        int old = st.Hot;
+        st.Hot = -1; st.HotPart = 0;
+        lb.Cursor = Cursors.Default;
+        if (old >= 0 && old < lb.Items.Count) lb.Invalidate(lb.GetItemRectangle(old));
+    }
+
+    private void CardMouseClick(object sender, MouseEventArgs e)
+    {
+        ListBox lb = sender as ListBox;
+        ListCard st;
+        if (e.Button != MouseButtons.Left || lb == null || !_cards.TryGetValue(lb, out st)) return;
+        int idx = lb.IndexFromPoint(e.Location);
+        if (idx < 0 || idx >= lb.Items.Count) return;
+        Rectangle ir = lb.GetItemRectangle(idx);
+        if (!ir.Contains(e.Location)) return;
+        Rectangle er, dr;
+        CardIconRects(ir, out er, out dr);
+        Button target = null;
+        if (st.Edit != null && er.Contains(e.Location)) target = st.Edit;
+        else if (st.Del != null && dr.Contains(e.Location)) target = st.Del;
+        if (target == null) return;
+        if (lb.SelectedIndex != idx) lb.SelectedIndex = idx;   // the row whose icon was clicked
+        InvokeOnClick(target, EventArgs.Empty);                // the tab's own Edit / Delete handler
+    }
+
+    // The saved-list card's buttons (Edit | Delete | Delete All): one clean row - same top, same
+    // height, widths shared across the card so every caption fits on one line (no wrapped "DELETE").
+    private void LayoutHostButtons(Control h)
+    {
+        List<Button> bs = new List<Button>();
+        foreach (Control c in h.Controls)
+        {
+            Button b = c as Button;
+            if (b != null && WantsVisible(b)) bs.Add(b);
+        }
+        if (bs.Count < 2) return;
+        bs.Sort((a, b) => a.Left.CompareTo(b.Left));
+        int top = int.MaxValue, bh = 0;
+        foreach (Button b in bs) { top = Math.Min(top, b.Top); bh = Math.Max(bh, b.Height); }
+        foreach (Button b in bs) if (Math.Abs(b.Top - top) > S(14)) return;   // not one row - leave as is
+
+        int side = S(10), gap = S(8);
+        int avail = h.ClientSize.Width - side * 2 - gap * (bs.Count - 1);
+        int[] want = new int[bs.Count];
+        int sum = 0;
+        for (int i = 0; i < bs.Count; i++)
+        {
+            want[i] = TextRenderer.MeasureText(bs[i].Text ?? "", bs[i].Font).Width + S(18);
+            sum += want[i];
+        }
+        int extra = avail - sum;
+        int x = side;
+        for (int i = 0; i < bs.Count; i++)
+        {
+            int w = extra >= 0 ? want[i] + extra / bs.Count : Math.Max(S(40), want[i] * avail / Math.Max(1, sum));
+            if (i == bs.Count - 1) w = Math.Max(S(40), h.ClientSize.Width - side - x);
+            Rectangle nb = new Rectangle(x, top, w, Math.Max(bh, S(34)));
+            if (bs[i].Bounds != nb) bs[i].SetBounds(nb.X, nb.Y, nb.Width, nb.Height);
+            bs[i].TextAlign = ContentAlignment.MiddleCenter;
+            x += w + gap;
         }
     }
 
@@ -1303,7 +1664,7 @@ public class frmCombine : Form
             if (cb != null) StyleCombo(cb);
 
             ListBox lb = c as ListBox;
-            if (lb != null)
+            if (lb != null && !_cards.ContainsKey(lb))      // the saved-list cards style their own list
             {
                 lb.BorderStyle = BorderStyle.FixedSingle;
                 lb.BackColor = Color.FromArgb(250, 252, 255);

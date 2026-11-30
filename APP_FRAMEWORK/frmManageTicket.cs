@@ -781,9 +781,11 @@ internal class frmManageTicket : Form
     private static readonly Color MT_HEAD_L = Color.FromArgb(14, 52, 120);
     private static readonly Color MT_HEAD_R = Color.FromArgb(30, 96, 196);
 
-    private const int MT_W = 980, MT_H = 476, MT_HEAD = 60, MT_M = 14;
+    // roomy layout: wider popup, taller rows with a white gap between them (each row is its own rounded strip)
+    private const int MT_W = 1120, MT_H = 540, MT_HEAD = 60, MT_M = 14;
+    private const int MT_ROW = 56, MT_ROWGAP = 4;
     private static readonly string[] MT_HEADS = { "#", "TICKET", "FROM", "TO", "JOURNEY", "QUOTA", "CLASS", "SLOT", "WEB", "APP" };
-    private static readonly int[] MT_COLW = { 40, 104, 62, 62, 86, 50, 52, 84, 60, 60, 70, 70, 62, 72 };
+    private static readonly int[] MT_COLW = { 44, 116, 72, 72, 104, 62, 58, 96, 76, 76, 80, 80, 74, 72 };
 
     // fonts are in points, so Windows already draws them DPI-sized; they are only re-made (smaller)
     // when the popup had to be shrunk to fit a small screen (see MtComputeScale)
@@ -896,9 +898,9 @@ internal class frmManageTicket : Form
         grdUsers.RowHeadersVisible = false;
         grdUsers.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         grdUsers.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        grdUsers.ColumnHeadersHeight = MtS(38);
+        grdUsers.ColumnHeadersHeight = MtS(42);
         grdUsers.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
-        grdUsers.RowTemplate.Height = MtS(42);
+        grdUsers.RowTemplate.Height = MtS(MT_ROW);
         grdUsers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
         grdUsers.ScrollBars = ScrollBars.Vertical;
         grdUsers.SelectionMode = DataGridViewSelectionMode.CellSelect;
@@ -955,6 +957,9 @@ internal class frmManageTicket : Form
         grdUsers.CellMouseUp += MtCellUp;
         grdUsers.CurrentCellChanged += delegate { if (!grdUsers.IsDisposed) grdUsers.Invalidate(); };
         grdUsers.EditingControlShowing += MtEditingShowing;
+        // fit the columns to their values once the tickets are loaded (Load runs the existing loader first)
+        Load += delegate { MtFitColumns(); };
+        grdUsers.RowsAdded += delegate { MtQueueFit(); };
 
         // ---- footer buttons ----
         int fy = mtCard.Bottom + MtS(17), fh = MtS(36), bwOpen = MtS(184), bwDel = MtS(132);
@@ -977,6 +982,112 @@ internal class frmManageTicket : Form
         ResumeLayout(false);
         PerformLayout();
         Invalidate(true);
+    }
+
+    // ---- content-fit columns: every value is shown in full (no "30-11..." / "QUO...") ----
+    // Columns grow to their widest value (and header); if the table then needs more room than the
+    // card has, the popup itself gets wider (up to the screen's working area) and is re-centred.
+    private bool mtFitQueued;
+
+    private void MtQueueFit()
+    {
+        if (mtFitQueued || IsDisposed) return;
+        if (!IsHandleCreated) return;                         // the Load hook does the first fit
+        mtFitQueued = true;
+        BeginInvoke((MethodInvoker)delegate { mtFitQueued = false; MtFitColumns(); });
+    }
+
+    private void MtFitColumns()
+    {
+        if (grdUsers == null || grdUsers.IsDisposed || grdUsers.ColumnCount < 14) return;
+        const TextFormatFlags NP = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+        int[] need = new int[grdUsers.ColumnCount];
+        for (int i = 0; i < need.Length; i++)
+            need[i] = i < MT_COLW.Length ? MtS(MT_COLW[i]) : grdUsers.Columns[i].Width;
+
+        // headers (ACTIONS spans 10..13 and is centred over them, nothing to fit there)
+        for (int i = 1; i < MT_HEADS.Length && i < need.Length; i++)
+        {
+            int hw = TextRenderer.MeasureText(MT_HEADS[i], mtFHead, Size.Empty, NP).Width + MtS(i == 1 ? 22 : 16);
+            if (hw > need[i]) need[i] = hw;
+        }
+
+        foreach (DataGridViewRow r in grdUsers.Rows)
+        {
+            if (r.IsNewRow) continue;
+            for (int c = 0; c <= 9; c++)
+            {
+                string v = Convert.ToString(r.Cells[c].FormattedValue);
+                if (string.IsNullOrEmpty(v)) continue;
+                int w;
+                switch (c)
+                {
+                    case 0: w = MtS(36); break;
+                    case 1: w = TextRenderer.MeasureText(v, mtFBold, Size.Empty, NP).Width + MtS(26); break;
+                    case 2: w = TextRenderer.MeasureText(v, mtFSemi, Size.Empty, NP).Width + MtS(26); break;
+                    case 3: w = TextRenderer.MeasureText(v, mtFSemi, Size.Empty, NP).Width + MtS(16); break;
+                    case 4: w = TextRenderer.MeasureText(v, mtFCell, Size.Empty, NP).Width + MtS(32); break;
+                    case 5:
+                    case 6: w = TextRenderer.MeasureText(v, mtFPill, Size.Empty, NP).Width + MtS(16 + 14); break;
+                    case 7: w = TextRenderer.MeasureText(v, mtFSemi, Size.Empty, NP).Width + MtS(9 + 22 + 3 + 11 + 4); break;
+                    default: w = TextRenderer.MeasureText(v, mtFBold, Size.Empty, NP).Width + MtS(25 + 22 + 3 + 11 + 4); break;
+                }
+                if (w > need[c]) need[c] = w;
+            }
+        }
+        // the slot / web / app lists: size for their longest option too, so a picked value is never cut
+        for (int c = 7; c <= 9; c++)
+        {
+            DataGridViewComboBoxColumn cc = grdUsers.Columns[c] as DataGridViewComboBoxColumn;
+            if (cc == null) continue;
+            foreach (object o in cc.Items)
+            {
+                string v = Convert.ToString(o);
+                int w = TextRenderer.MeasureText(v, c == 7 ? mtFSemi : mtFBold, Size.Empty, NP).Width + MtS(c == 7 ? 49 : 65);
+                if (w > need[c]) need[c] = w;
+            }
+        }
+
+        int last = need.Length - 1;
+        int lastMin = MtS(72);
+        int sum = lastMin;
+        for (int i = 0; i < last; i++) sum += need[i];
+
+        int vScroll = grdUsers.Rows.Count * grdUsers.RowTemplate.Height + grdUsers.ColumnHeadersHeight > grdUsers.Height
+            ? SystemInformation.VerticalScrollBarWidth : 0;
+        int avail = grdUsers.Width - vScroll - 2;
+        if (sum > avail)
+        {
+            Rectangle wa = Screen.FromControl(this).WorkingArea;
+            int room = (int)(32f * Math.Max(1f, DeviceDpi / 96f));
+            int grow = Math.Min(sum - avail, Math.Max(0, wa.Width - room - Width));
+            if (grow > 0)
+            {
+                SuspendLayout();
+                ClientSize = new Size(ClientSize.Width + grow, ClientSize.Height);
+                mtCard = new Rectangle(mtCard.X, mtCard.Y, mtCard.Width + grow, mtCard.Height);
+                grdUsers.Width += grow;
+                // the old helper controls are parked just outside the right edge - keep them outside
+                foreach (Control oc in new Control[] { label5, chkAutoWEB, chkAutoAPP, grpOpen, panel1, label2 })
+                    if (oc != null) oc.Location = new Point(ClientSize.Width + MtS(60), oc.Top);
+                ResumeLayout(true);
+                Location = new Point(wa.X + Math.Max(0, (wa.Width - Width) / 2), Top);
+                if (!Visible) Location = new Point(Location.X, wa.Y + Math.Max(0, (wa.Height - Height) / 2));
+                avail += grow;
+            }
+            // still too narrow (tiny screen): give back from the widest text column first
+            int over = sum + 0 - avail;
+            if (over > 0 && need[1] > MtS(MT_COLW[1])) { int t = Math.Min(over, need[1] - MtS(MT_COLW[1])); need[1] -= t; over -= t; }
+            if (over > 0 && need[4] > MtS(MT_COLW[4])) { int t = Math.Min(over, need[4] - MtS(MT_COLW[4])); need[4] -= t; }
+        }
+
+        grdUsers.SuspendLayout();
+        for (int i = 0; i < last; i++)
+            if (grdUsers.Columns[i].Width != need[i]) grdUsers.Columns[i].Width = need[i];
+        grdUsers.Columns[last].MinimumWidth = lastMin;
+        grdUsers.ResumeLayout();
+        grdUsers.Invalidate();
+        Invalidate();
     }
 
     private static void MtBuffer(Control c)
@@ -1075,11 +1186,14 @@ internal class frmManageTicket : Form
         int y = mtCard.Bottom + MtS(17);
         Rectangle ic = new Rectangle(MtS(MT_M) + MtS(4), y + MtS(3), MtS(14), MtS(14));
         MtIcon(g, "info", ic, MT_BLUE);
+        // help text uses all the room up to the "Delete All" button (no fixed width -> no cut-off)
+        int helpW = (btnDeleteAll != null && btnDeleteAll.Left > ic.Right) ? btnDeleteAll.Left - MtS(12) - (ic.Right + MtS(8)) : MtS(560);
+        int l1 = TextRenderer.MeasureText(g, "Ag", mtFSub, Size.Empty, TextFormatFlags.NoPadding).Height;
         TextRenderer.DrawText(g, "Choose the Slot and how many Web / App pairs to open, then press Open or Login.",
-            mtFSub, new Rectangle(ic.Right + MtS(8), y, MtS(560), MtS(20)), MT_TEXT,
+            mtFSub, new Rectangle(ic.Right + MtS(8), y, helpW, Math.Max(MtS(20), l1)), MT_TEXT,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         TextRenderer.DrawText(g, "Delete removes the ticket and its passengers permanently.",
-            mtFSub, new Rectangle(ic.Right + MtS(8), y + MtS(18), MtS(560), MtS(18)), MT_MUTED,
+            mtFSub, new Rectangle(ic.Right + MtS(8), y + Math.Max(MtS(18), l1 + MtS(2)), helpW, Math.Max(MtS(18), l1)), MT_MUTED,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
         using (Pen p = new Pen(Color.FromArgb(178, 196, 226), 1F))
@@ -1108,20 +1222,27 @@ internal class frmManageTicket : Form
 
         int tx = ib.Right + MtS(12);
         string title = "Saved Tickets";
+        string sub = "Open, login, edit or delete any saved ticket";
+        // title + subtitle are stacked from their MEASURED heights (fonts are DPI-sized), centred in the
+        // header with a clear gap, so the two lines never touch at any scaling
         Size ts = TextRenderer.MeasureText(g, title, mtFTitle, Size.Empty, TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(g, title, mtFTitle, new Point(tx, ib.Y - MtS(1)), Color.White, TextFormatFlags.NoPadding);
+        Size ss = TextRenderer.MeasureText(g, sub, mtFSub, Size.Empty, TextFormatFlags.NoPadding);
+        int lineGap = MtS(3);
+        int ty = Math.Max(0, (h - (ts.Height + lineGap + ss.Height)) / 2);
+        TextRenderer.DrawText(g, title, mtFTitle, new Point(tx, ty), Color.White, TextFormatFlags.NoPadding);
 
         string cnt = (lblCount != null ? lblCount.Text : "0").Trim();
         int n;
         string pill = cnt + (int.TryParse(cnt, out n) && n == 1 ? " Ticket" : " Tickets");
         Size ps = TextRenderer.MeasureText(g, pill, mtFPill, Size.Empty, TextFormatFlags.NoPadding);
-        Rectangle pr = new Rectangle(tx + ts.Width + MtS(10), ib.Y + MtS(2), ps.Width + MtS(18), MtS(20));
-        MtFill(g, pr, MtS(10), MT_ORANGE, Color.Empty);
+        int ph = Math.Max(MtS(20), ps.Height + MtS(6));
+        Rectangle pr = new Rectangle(tx + ts.Width + MtS(10), ty + (ts.Height - ph) / 2, ps.Width + MtS(18), ph);
+        MtFill(g, pr, ph / 2f, MT_ORANGE, Color.Empty);
         TextRenderer.DrawText(g, pill, mtFPill, pr, Color.White,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
-        TextRenderer.DrawText(g, "Open, login, edit or delete any saved ticket", mtFSub,
-            new Point(tx + MtS(1), ib.Y + MtS(23)), Color.FromArgb(205, 220, 247), TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, sub, mtFSub,
+            new Point(tx + MtS(1), ty + ts.Height + lineGap), Color.FromArgb(205, 220, 247), TextFormatFlags.NoPadding);
     }
 
     private void MtClosePaint(object sender, PaintEventArgs e)
@@ -1273,7 +1394,10 @@ internal class frmManageTicket : Form
         Graphics g = e.Graphics;
         Rectangle cb = e.CellBounds;
         if (cb.Width < 2 || cb.Height < 2) return;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
+        // Cell backgrounds are filled WITHOUT anti-aliasing: an AA rectangle only half-covers its
+        // last pixel column/row, which left a grey 1px line at every column / row boundary.
+        g.SmoothingMode = SmoothingMode.None;
+        g.PixelOffsetMode = PixelOffsetMode.Default;
         int col = e.ColumnIndex, row = e.RowIndex;
         const TextFormatFlags BASE = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
                                      TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
@@ -1306,10 +1430,29 @@ internal class frmManageTicket : Form
         Color bgc = cur ? Color.FromArgb(255, 247, 237)
                   : hot ? Color.FromArgb(240, 246, 255)
                   : (row % 2 == 1 ? Color.FromArgb(249, 251, 255) : Color.White);
-        using (SolidBrush b = new SolidBrush(bgc)) g.FillRectangle(b, cb);
-        using (Pen ln = new Pen(MT_LINE)) g.DrawLine(ln, cb.X, cb.Bottom - 1, cb.Right, cb.Bottom - 1);
-        if (cur && col == 0)
-            using (SolidBrush o = new SolidBrush(MT_ORANGE)) g.FillRectangle(o, cb.X, cb.Y, MtS(3), cb.Height - 1);
+        // Every row is one rounded strip with a white gap above/below it, so rows never touch.
+        // The strip spans the whole row; each cell paints only its own slice of it (clipped).
+        using (SolidBrush wb = new SolidBrush(Color.White)) g.FillRectangle(wb, cb);
+        g.SmoothingMode = SmoothingMode.AntiAlias;          // rounded strip, pills, icons
+        {
+            int gap = MtS(MT_ROWGAP);
+            int firstX = 0, lastR = cb.Right;
+            Rectangle c0 = grdUsers.GetCellDisplayRectangle(0, row, false);
+            if (c0.Width > 0) firstX = c0.X;
+            int lc = grdUsers.ColumnCount - 1;
+            Rectangle cl = grdUsers.GetCellDisplayRectangle(lc, row, false);
+            if (cl.Width > 0) lastR = cl.Right; else lastR = Math.Max(cb.Right, grdUsers.DisplayRectangle.Right);
+            RectangleF strip = new RectangleF(firstX + MtSf(1.5f), cb.Y + gap, lastR - firstX - MtSf(3.5f), cb.Height - gap * 2 - 1);
+            Color edge = cur ? Color.FromArgb(253, 186, 116) : hot ? Color.FromArgb(191, 219, 254) : Color.FromArgb(226, 232, 240);
+            Region oldClip = g.Clip;
+            g.SetClip(cb, CombineMode.Intersect);
+            MtFill(g, strip, MtS(9), bgc, edge);
+            if (cur)
+                using (GraphicsPath ap = MtRound(new RectangleF(strip.X + MtSf(1), strip.Y + MtSf(8), MtSf(3.5f), strip.Height - MtSf(16)), MtSf(1.75f)))
+                using (SolidBrush o = new SolidBrush(MT_ORANGE)) g.FillPath(o, ap);
+            g.Clip = oldClip;
+            oldClip.Dispose();
+        }
 
         string v = Convert.ToString(e.FormattedValue);
         int midY = cb.Y + cb.Height / 2;
@@ -1318,7 +1461,7 @@ internal class frmManageTicket : Form
         {
             case 0: // serial number badge
             {
-                int bs = MtS(24);
+                int bs = MtS(26);
                 Rectangle c = new Rectangle(cb.X + (cb.Width - bs) / 2, midY - bs / 2, bs, bs);
                 using (SolidBrush b = new SolidBrush(cur ? MT_ORANGE : Color.FromArgb(224, 234, 252)))
                     g.FillEllipse(b, c);
@@ -1332,7 +1475,7 @@ internal class frmManageTicket : Form
                 break;
             case 2:
             case 3: // stations
-                TextRenderer.DrawText(g, v, mtFSemi, new Rectangle(cb.X + MtS(4), cb.Y, cb.Width - MtS(12), cb.Height),
+                TextRenderer.DrawText(g, v, mtFSemi, new Rectangle(cb.X + MtS(4), cb.Y, cb.Width - MtS(col == 2 ? 18 : 8), cb.Height),
                     Color.FromArgb(30, 64, 175), BASE | TextFormatFlags.HorizontalCenter);
                 if (col == 2) MtIcon(g, "arrow", new Rectangle(cb.Right - MtS(10), midY - MtS(4), MtS(8), MtS(8)), Color.FromArgb(148, 163, 184));
                 break;
@@ -1353,7 +1496,7 @@ internal class frmManageTicket : Form
                 if (v.Length == 0) break;
                 Size ts = TextRenderer.MeasureText(g, v, mtFPill, Size.Empty, TextFormatFlags.NoPadding);
                 int w = Math.Min(cb.Width - MtS(8), ts.Width + MtS(16));
-                int ph = MtS(22);
+                int ph = MtS(24);
                 Rectangle pr = new Rectangle(cb.X + (cb.Width - w) / 2, midY - ph / 2, w, ph);
                 MtFill(g, pr, ph / 2, pf, Color.Empty);
                 TextRenderer.DrawText(g, v, mtFPill, pr, pt, BASE | TextFormatFlags.HorizontalCenter);
@@ -1364,20 +1507,40 @@ internal class frmManageTicket : Form
             case 9: // slot / web / app pickers
             {
                 bool hc = hot && mtHotCol == col;
-                int bh = MtS(26);
-                Rectangle br = new Rectangle(cb.X + MtS(4), midY - bh / 2, cb.Width - MtS(9), bh);
-                MtFill(g, br, MtS(6), Color.White, hc ? MT_BLUE : MT_BORDER);
-                int tx = br.X + MtS(8);
+                int bh = MtS(32);
+                Rectangle br = new Rectangle(cb.X + MtS(5), midY - bh / 2, cb.Width - MtS(11), bh);
+                int rad = MtS(8);
+                // body + a tinted arrow segment on the right (like a split button) with a bold rounded chevron
+                int segW = MtS(22);
+                MtFill(g, br, rad, Color.White, Color.Empty);
+                using (GraphicsPath bp = MtRound(br, rad))
+                {
+                    Region oc = g.Clip;
+                    g.SetClip(bp, CombineMode.Intersect);
+                    using (SolidBrush sb = new SolidBrush(hc ? Color.FromArgb(219, 234, 254) : Color.FromArgb(241, 245, 249)))
+                        g.FillRectangle(sb, br.Right - segW, br.Y, segW + 1, br.Height + 1);
+                    g.Clip = oc;
+                    oc.Dispose();
+                    using (Pen sp = new Pen(hc ? Color.FromArgb(147, 197, 253) : Color.FromArgb(226, 232, 240), 1F))
+                        g.DrawLine(sp, br.Right - segW, br.Y + MtS(5), br.Right - segW, br.Bottom - MtS(5));
+                    using (Pen bpen = new Pen(hc ? MT_BLUE : MT_BORDER, 1F)) g.DrawPath(bpen, bp);
+                }
+                int tx = br.X + MtS(9);
                 if (col != 7)
                 {
-                    MtIcon(g, col == 8 ? "globe" : "phone", new Rectangle(br.X + MtS(6), midY - MtS(5), MtS(10), MtS(10)),
+                    MtIcon(g, col == 8 ? "globe" : "phone", new Rectangle(br.X + MtS(8), midY - MtS(6), MtS(12), MtS(12)),
                         col == 8 ? MT_BLUE : MT_ORANGE);
-                    tx = br.X + MtS(20);
+                    tx = br.X + MtS(25);
                 }
                 Color tc = col == 7 ? Color.FromArgb(29, 78, 216) : (v == "0" ? Color.FromArgb(148, 163, 184) : MT_TEXT);
                 TextRenderer.DrawText(g, v, col == 7 ? mtFSemi : mtFBold,
-                    new Rectangle(tx, br.Y, Math.Max(4, br.Right - MtS(14) - tx), br.Height), tc, BASE | TextFormatFlags.Left);
-                MtIcon(g, "chevron", new Rectangle(br.Right - MtS(12), midY - MtS(3), MtS(8), MtS(6)), hc ? MT_BLUE : MT_MUTED);
+                    new Rectangle(tx, br.Y, Math.Max(4, br.Right - segW - MtS(3) - tx), br.Height), tc, BASE | TextFormatFlags.Left);
+                float cx = br.Right - segW / 2f, cyc = midY + MtSf(0.5f);
+                using (Pen cp = new Pen(hc ? MT_BLUE : Color.FromArgb(71, 85, 105), MtSf(1.9f)))
+                {
+                    cp.StartCap = LineCap.Round; cp.EndCap = LineCap.Round; cp.LineJoin = LineJoin.Round;
+                    g.DrawLines(cp, new[] { new PointF(cx - MtSf(4.5f), cyc - MtSf(2.2f)), new PointF(cx, cyc + MtSf(2.4f)), new PointF(cx + MtSf(4.5f), cyc - MtSf(2.2f)) });
+                }
                 break;
             }
             default: // action buttons
@@ -1416,7 +1579,8 @@ internal class frmManageTicket : Form
         if (down) { fill = solid ? MtMix(fill, Color.Black, 0.15f) : MtMix(fill, border, 0.45f); }
         else if (hot) { fill = solid ? MtMix(fill, Color.White, 0.14f) : MtMix(fill, border, 0.22f); border = solid ? border : fg; }
 
-        RectangleF r = new RectangleF(cb.X + MtS(4), cb.Y + MtS(7) + (down ? MtS(1) : 0), cb.Width - MtS(9), cb.Height - MtS(15));
+        int abh = Math.Min(MtS(32), cb.Height - 2 * MtS(MT_ROWGAP) - MtS(10));
+        RectangleF r = new RectangleF(cb.X + MtS(5), cb.Y + (cb.Height - abh) / 2 + (down ? MtS(1) : 0), cb.Width - MtS(11), abh);
         MtFill(g, r, MtS(7), fill, border);
 
         Size ts = TextRenderer.MeasureText(g, text, mtFPill, Size.Empty, TextFormatFlags.NoPadding);
@@ -1585,6 +1749,37 @@ internal class frmManageTicket : Form
         cb.BackColor = Color.White;
         cb.ForeColor = MT_TEXT;
         cb.Font = mtFCell;
+
+        // themed picker while editing: list rows owner-drawn (soft blue hover, no system-blue
+        // selection), editor centred in the row and the cell's own strip colour around it
+        if (cb.DrawMode != DrawMode.OwnerDrawFixed) cb.DrawMode = DrawMode.OwnerDrawFixed;
+        int ih = Math.Max(MtS(26), cb.Font.Height + MtS(8));
+        if (cb.ItemHeight != ih) cb.ItemHeight = ih;
+        cb.DrawItem -= MtEditDraw;
+        cb.DrawItem += MtEditDraw;
+        if (e.CellStyle != null && grdUsers.CurrentCell != null)
+        {
+            int rh = grdUsers.Rows[grdUsers.CurrentCell.RowIndex].Height;
+            int top = Math.Max(0, (rh - (ih + MtS(6))) / 2);
+            e.CellStyle.Padding = new Padding(MtS(5), top, MtS(6), top);
+            e.CellStyle.BackColor = Color.FromArgb(255, 247, 237);
+        }
+    }
+
+    private void MtEditDraw(object sender, DrawItemEventArgs e)
+    {
+        ComboBox cb = sender as ComboBox;
+        if (cb == null) return;
+        Graphics g = e.Graphics;
+        bool edit = (e.State & DrawItemState.ComboBoxEdit) != 0;
+        bool sel = !edit && (e.State & DrawItemState.Selected) != 0;
+        using (SolidBrush b = new SolidBrush(sel ? Color.FromArgb(219, 234, 254) : Color.White)) g.FillRectangle(b, e.Bounds);
+        if (e.Index < 0 || e.Index >= cb.Items.Count) return;
+        string t = cb.GetItemText(cb.Items[e.Index]);
+        TextRenderer.DrawText(g, t, edit ? mtFSemi : mtFCell,
+            new Rectangle(e.Bounds.X + MtS(8), e.Bounds.Y, Math.Max(1, e.Bounds.Width - MtS(10)), e.Bounds.Height),
+            sel || edit ? Color.FromArgb(29, 78, 216) : MT_TEXT,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
     }
 
     private void InitializeComponent()

@@ -1352,7 +1352,7 @@ namespace APP_FRAMEWORK
         private bool exCardCompact;   // layout stage: narrower Vedio / Booking cards
         private bool exChipCompact;   // layout stage: tighter user-info chips
 
-        // Lays out clock + "Vedio Mode" card + "BOOKING MODE" card from colX; returns the x after them.
+        // Lays out clock + "Vedio Mode" card + "EXPRESS MODE" card from colX; returns the x after them.
         private int ExLayoutTopCards(float k, int colX, int topY, int topH)
         {
             int x0 = colX;
@@ -1382,11 +1382,11 @@ namespace APP_FRAMEWORK
                 x0 = vr.Right + g;
             }
 
-            // "BOOKING MODE" card in the same style
+            // "EXPRESS MODE" card in the same style
             if (exModeBox != null)
             {
                 int rows = Math.Max(1, exSwitchRow.Count - 1);
-                int boxW = Math.Max(ExCardW("BOOKING MODE", k), ExS(16, k) + rows * ExS(52, k));
+                int boxW = Math.Max(ExCardW("EXPRESS MODE", k), ExS(16, k) + rows * ExS(52, k));
                 exModeBox.Bounds = new Rectangle(x0, topY, boxW, topH);
                 int rowsW = rows * ExS(52, k) - ExS(8, k);
                 int ox = Math.Max(ExS(6, k), (boxW - rowsW) / 2);
@@ -1411,7 +1411,7 @@ namespace APP_FRAMEWORK
         private int ExChipPadL() { return exChipCompact ? ExS(9, exK) : ExS(12, exK); }
         private int ExChipPadR() { return exChipCompact ? ExS(6, exK) : ExS(8, exK); }
 
-        // ---- white rounded cards for "Vedio Mode" / "BOOKING MODE" ----
+        // ---- white rounded cards for "Vedio Mode" / "EXPRESS MODE" ----
 
         private int ExCardW(string label, float k)
         {
@@ -1491,7 +1491,7 @@ namespace APP_FRAMEWORK
                 if (r.Width < 4 || r.Height < 4) return;
 
                 // white card: label on top, toggle(s) below (same style as the "Vedio Mode" card)
-                ExPaintCard(g, exModeBox.Width, exModeBox.Height, "BOOKING MODE", exK);
+                ExPaintCard(g, exModeBox.Width, exModeBox.Height, "EXPRESS MODE", exK);
             }
             catch { }
         }

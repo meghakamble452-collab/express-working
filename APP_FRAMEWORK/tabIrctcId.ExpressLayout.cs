@@ -1343,15 +1343,16 @@ internal partial class tabIrctcId
         grdUsers.EnableHeadersVisualStyles = false;
         grdUsers.BorderStyle = BorderStyle.None;
         grdUsers.BackgroundColor = Color.White;
-        grdUsers.GridColor = Color.FromArgb(226, 236, 248);
-        grdUsers.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        grdUsers.GridColor = Color.White;
+        grdUsers.CellBorderStyle = DataGridViewCellBorderStyle.None;     // rows are painted as separate rounded strips
         grdUsers.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         grdUsers.RowHeadersVisible = false;
         grdUsers.ScrollBars = ScrollBars.Vertical;
         grdUsers.AllowUserToAddRows = false;
         grdUsers.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         grdUsers.ColumnHeadersHeight = P(36);
-        grdUsers.RowTemplate.Height = P(34);
+        grdUsers.RowTemplate.Height = P(EX_ROW_H);
+        ExGridRowHeights(0, grdUsers.Rows.Count);
         grdUsers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         grdUsers.SelectionMode = DataGridViewSelectionMode.CellSelect;
         grdUsers.AllowUserToResizeRows = false;
@@ -1853,6 +1854,62 @@ internal partial class tabIrctcId
         grdUsers.RowsAdded += delegate { ExGridCountChanged(false); };
         grdUsers.RowsRemoved += delegate { ExGridCountChanged(true); };
         grdUsers.DataBindingComplete += delegate { ExGridCountChanged(true); };
+        // rows can be created by the loader before/with a smaller template - give every row the roomy height
+        grdUsers.RowsAdded += (s, e) => ExGridRowHeights(e.RowIndex, e.RowCount);
+        grdUsers.DataBindingComplete += delegate { ExGridRowHeights(0, grdUsers.Rows.Count); };
+        grdUsers.CurrentCellChanged += delegate { if (!grdUsers.IsDisposed) grdUsers.Invalidate(); };
+    }
+
+    // ---------------- roomy rows: each row is its own rounded strip with a white gap around it ----------------
+    private const int EX_ROW_H = 46, EX_ROW_GAP = 4;
+
+    private void ExGridRowHeights(int first, int count)
+    {
+        if (grdUsers == null || grdUsers.IsDisposed) return;
+        int h = P(EX_ROW_H);
+        for (int i = Math.Max(0, first); i < first + count && i < grdUsers.Rows.Count; i++)
+        {
+            DataGridViewRow r = grdUsers.Rows[i];
+            if (!r.IsNewRow && r.Height != h) r.Height = h;
+        }
+    }
+
+    // Paints the row's strip slice for this cell (white gap, rounded ends on the first/last column).
+    private void ExGridRowStrip(Graphics g, Rectangle cb, int row)
+    {
+        // no AA for the cell fill: an AA rectangle half-covers its last pixel column/row and left
+        // grey 1px lines at every column / row boundary (the Graphics keeps the previous cell's mode)
+        g.SmoothingMode = SmoothingMode.None;
+        using (SolidBrush wb = new SolidBrush(Color.White)) g.FillRectangle(wb, cb);
+        bool cur = grdUsers.CurrentCell != null && grdUsers.CurrentCell.RowIndex == row;
+        bool hot = row == exHotRow;
+        Color bg = cur ? Color.FromArgb(255, 247, 237)
+                 : hot ? Color.FromArgb(240, 246, 255)
+                 : (row % 2 == 1 ? Color.FromArgb(248, 251, 255) : Color.White);
+        Color edge = cur ? Color.FromArgb(253, 186, 116) : hot ? Color.FromArgb(191, 219, 254) : Color.FromArgb(222, 230, 242);
+
+        int firstX = 0, lastR = cb.Right;
+        int fc = -1, lc = -1;
+        foreach (DataGridViewColumn c in grdUsers.Columns)
+            if (c.Visible) { if (fc < 0 || c.DisplayIndex < grdUsers.Columns[fc].DisplayIndex) fc = c.Index; if (lc < 0 || c.DisplayIndex > grdUsers.Columns[lc].DisplayIndex) lc = c.Index; }
+        if (fc >= 0) { Rectangle a = grdUsers.GetCellDisplayRectangle(fc, row, false); if (a.Width > 0) firstX = a.X; }
+        if (lc >= 0) { Rectangle b = grdUsers.GetCellDisplayRectangle(lc, row, false); lastR = b.Width > 0 ? b.Right : Math.Max(cb.Right, grdUsers.DisplayRectangle.Right); }
+
+        int gap = P(EX_ROW_GAP);
+        Rectangle strip = new Rectangle(firstX + P(2), cb.Y + gap, Math.Max(4, lastR - firstX - P(5)), Math.Max(4, cb.Height - gap * 2 - 1));
+        Region oc = g.Clip;
+        g.SetClip(cb, CombineMode.Intersect);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (GraphicsPath sp = ExPath(strip, P(9)))
+        {
+            using (SolidBrush b = new SolidBrush(bg)) g.FillPath(b, sp);
+            using (Pen p = new Pen(edge, 1f)) g.DrawPath(p, sp);
+        }
+        if (cur)
+            using (GraphicsPath ap = ExPath(new Rectangle(strip.X + P(1), strip.Y + P(8), Math.Max(2, P(3.5f)), Math.Max(2, strip.Height - P(16))), Math.Max(1, P(1.75f))))
+            using (SolidBrush ob = new SolidBrush(Color.FromArgb(245, 146, 28))) g.FillPath(ob, ap);
+        g.Clip = oc;
+        oc.Dispose();
     }
 
     private void ExLayoutLite(int W, int H)
@@ -1867,10 +1924,12 @@ internal partial class tabIrctcId
         int row1 = P(40);
 
         // one-row widths
-        int l1 = ExTextW(label37) + P(4), l2 = ExTextW(lblPassword) + P(4), l3 = ExTextW(label4) + P(4);
+        // Mobile No is not shown any more (its box keeps its value - the add code still reads it),
+        // so the row is just User ID | Password | ADD IRCTC ID.
+        int l1 = ExTextW(label37) + P(4), l2 = ExTextW(lblPassword) + P(4);
         int btnW = P(168), fg = P(14), lg = P(6);
-        int fw = (innerW - GX * 2 - l1 - l2 - l3 - lg * 3 - fg * 3 - btnW) / 3;
-        bool oneRow = fw >= P(130);
+        int fw = (innerW - GX * 2 - l1 - l2 - lg * 2 - fg * 2 - btnW) / 2;
+        bool oneRow = true;
         int row2 = row1 + ROW + P(8);
         int topH = (oneRow ? row1 + ROW : row2 + ROW) + P(10);
 
@@ -1886,19 +1945,22 @@ internal partial class tabIrctcId
             int btnX;
             if (oneRow)
             {
-                // User ID | Password | Mobile No | ADD IRCTC ID
+                // User ID | Password | ADD IRCTC ID
+                fw = Math.Max(P(110), fw);
                 ExPut(label37, x, row1, l1, ROW); x += l1 + lg;
                 ExPut(exFId, x, row1, fw, ROW); ExFieldInner(txtLogin, fw, ROW); x += fw + fg;
                 ExPut(lblPassword, x, row1, l2, ROW); x += l2 + lg;
                 ExPut(exFPwd, x, row1, fw, ROW); ExFieldInner(txtPassword, fw, ROW); x += fw + fg;
-                ExPut(label4, x, row1, l3, ROW); x += l3 + lg;
-                ExPut(exFMob, x, row1, fw, ROW); ExFieldInner(textmob, fw, ROW); x += fw + fg;
                 btnX = innerW - GX - btnW;
                 ExPut(btnIDSave, btnX, row1, btnW, ROW);
+                // Mobile No: hidden (visual only)
+                label4.Visible = false;
+                exFMob.Visible = false;
             }
             else
             {
                 // narrow window: two tight rows (User ID | Password | ADD) + (Mobile No)
+                int l3 = ExTextW(label4) + P(4);
                 int lw = Math.Max(l1, l3);
                 int fw2 = Math.Max(P(130), (innerW - GX * 2 - lw - l2 - lg * 2 - fg * 2 - btnW) / 2);
                 ExPut(label37, x, row1, lw, ROW); x += lw + lg;
@@ -2191,6 +2253,7 @@ internal partial class tabIrctcId
         // header
         if (e.RowIndex == -1)
         {
+            g.SmoothingMode = SmoothingMode.None;
             using (SolidBrush hb = new SolidBrush(Color.FromArgb(241, 246, 253))) g.FillRectangle(hb, cb);
             using (Pen lp = new Pen(ExLine)) g.DrawLine(lp, cb.Left, cb.Bottom - 1, cb.Right, cb.Bottom - 1);
 
@@ -2203,14 +2266,35 @@ internal partial class tabIrctcId
             return;
         }
 
-        if (e.RowIndex < 0 || kind == null) return;
-        if (e.FormattedValue is Image) return;   // image columns keep their own icon
+        if (e.RowIndex < 0 || e.RowIndex >= grdUsers.Rows.Count) return;
+
+        // every data cell: the row strip first (gap between rows, no cell borders / selection boxes)
+        ExGridRowStrip(g, cb, e.RowIndex);
+        e.Handled = true;
+
+        Image cellImg = e.FormattedValue as Image;
+        if (cellImg != null)
+        {
+            // image columns keep their own icon, centred on the strip
+            int iw = Math.Min(cellImg.Width, cb.Width - P(4)), ih = Math.Min(cellImg.Height, cb.Height - P(4));
+            g.DrawImage(cellImg, new Rectangle(cb.X + (cb.Width - iw) / 2, cb.Y + (cb.Height - ih) / 2, iw, ih));
+            return;
+        }
 
         string txt = e.FormattedValue as string;
         if (txt == null) txt = Convert.ToString(e.Value);
 
-        e.Paint(cb, DataGridViewPaintParts.Background | DataGridViewPaintParts.Border);
-        e.Handled = true;
+        if (kind == null)
+        {
+            // plain text column, same left inset as its header caption
+            if (string.IsNullOrEmpty(txt)) return;
+            Font tfnt = (e.CellStyle != null && e.CellStyle.Font != null) ? e.CellStyle.Font : grdUsers.DefaultCellStyle.Font ?? grdUsers.Font;
+            Color tcol = col is DataGridViewLinkColumn ? Color.FromArgb(20, 110, 190) : Color.FromArgb(24, 46, 74);
+            TextRenderer.DrawText(g, txt, tfnt, new Rectangle(cb.X + P(12), cb.Y, Math.Max(1, cb.Width - P(16)), cb.Height), tcol,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding |
+                TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            return;
+        }
         if (string.IsNullOrEmpty(txt)) return;
 
         Color acc = kind == "del" ? ExRed : (kind == "hist" ? ExPurple : ExBlue);

@@ -4449,7 +4449,7 @@ internal class frmAddTkt : Form
     //     Button captions are only drawn, never written back.
     // =================================================================
 
-    private const int NV_W = 960;     // form width
+    private const int NV_W = 1010;    // form width (room for content-fit passenger columns + 3 sliders)
     private const int NV_FH = 30;     // field height (journey / contact / payment)
     private const int NV_RH = 28;     // field height (passenger grid)
     private const int NV_H = 710;     // full popup height with all four cards (only used to fit big scalings)
@@ -5147,20 +5147,63 @@ internal class frmAddTkt : Form
     {
         // column widths: SNo, Name, Age, Sex, Berth, Food, Nationality, Passport, Child, Senior, Bed
         int[] w100 = { 24, 150, 58, 84, 104, 80, 108, 100, 40, 44, 36 };
-        int gap = 6;
-        // column edges are worked out at 100% and scaled once, so the grid stays aligned at any DPI
-        int[] x = new int[w100.Length];
+        int gap = Nv(6);
+        Label[] heads = { label7, label15, label14, label13, B7AAA, label40, label3, label41, label33, C7AA0, label36 };
+
+        // Content-fit widths (px): every picker is as wide as its longest option needs (so "Choose
+        // Berth" etc. never shows as "Choose Be..."), the three toggle columns fit their caption,
+        // and Name / Passport share whatever room is left.
         int[] w = new int[w100.Length];
-        int cx = 16;
-        for (int i = 0; i < w100.Length; i++)
+        for (int i = 0; i < w.Length; i++) w[i] = Nv(w100[i]);
+        ComboBox[][] pick = {
+            new[] { cboSex1, cboSex2, cboSex3, cboSex4, cboSex5, cboSex6 },
+            new[] { cboBerth1, cboBerth2, cboBerth3, cboBerth4, cboBerth5, cboBerth6 },
+            new[] { cboFood1, cboFood2, cboFood3, cboFood4, cboFood5, cboFood6 },
+            new[] { cboID1, cboID2, cboID3, cboID4, cboID5, cboID6 } };
+        int[] pickCol = { 3, 4, 5, 6 };
+        int[] pickCap = { 110, 150, 116, 120 };
+        string[][] extra = { new string[0], new[] { "Choose Berth", "Side middle", "Side lower", "Side upper", "Window Seat" },
+                             new[] { "Non-Veg", "No Food" }, new string[0] };
+        for (int k = 0; k < pick.Length; k++)
         {
-            x[i] = Nv(cx);
-            w[i] = Nv(cx + w100[i]) - x[i];
-            cx += w100[i] + gap;
+            int col = pickCol[k], txt = 0;
+            Font f = pick[k][0] != null ? pick[k][0].Font : Font;
+            foreach (string s in extra[k]) txt = Math.Max(txt, TextRenderer.MeasureText(s, f).Width);
+            foreach (ComboBox cb in pick[k])
+            {
+                if (cb == null) continue;
+                foreach (object it in cb.Items) txt = Math.Max(txt, TextRenderer.MeasureText(cb.GetItemText(it), f).Width);
+            }
+            // text area in NovaComboDraw = box - 4 - 8 (left) - 24 (chevron)
+            int need = txt + Nv(8) + Nv(24) + Nv(6);
+            w[col] = Math.Max(w[col], Math.Min(need, Nv(pickCap[k])));
         }
+        int tgW = Nv(34);
+        for (int col = 8; col <= 10; col++)
+        {
+            int hw = TextRenderer.MeasureText(heads[col].Text ?? "", heads[col].Font).Width + Nv(2);
+            w[col] = Math.Max(tgW + Nv(6), hw);
+        }
+        int avail = cw - Nv(16) - Nv(16) - gap * (w.Length - 1);
+        int fixedW = 0;
+        for (int i = 0; i < w.Length; i++) if (i != 1 && i != 7) fixedW += w[i];
+        // never wider than the card: if the pickers grew too much, give width back (berth last)
+        int over = fixedW + Nv(110 + 84) - avail;
+        foreach (int col in new[] { 6, 5, 3, 4 })
+        {
+            if (over <= 0) break;
+            int give = Math.Min(over, Math.Max(0, w[col] - Nv(w100[col])));
+            w[col] -= give; fixedW -= give; over -= give;
+        }
+        int flex = Math.Max(Nv(110 + 84), avail - fixedW);
+        w[1] = Math.Max(Nv(110), flex * 60 / 100);
+        w[7] = Math.Max(Nv(84), flex - w[1]);
+
+        int[] x = new int[w.Length];
+        int cx = Nv(16);
+        for (int i = 0; i < w.Length; i++) { x[i] = cx; cx += w[i] + gap; }
 
         int hy = Nv(37), hh = Nv(22);
-        Label[] heads = { label7, label15, label14, label13, B7AAA, label40, label3, label41, label33, C7AA0, label36 };
         for (int i = 0; i < heads.Length; i++)
         {
             bool centre = i == 0 || i >= 8;
@@ -5197,9 +5240,11 @@ internal class frmAddTkt : Form
             NovaPlace(fd[i], x[5], ry, w[5], RH);
             NovaPlace(id[i], x[6], ry, w[6], RH);
             NovaPlace(idt[i], x[7], ry, w[7], RH);
-            ch[i].SetBounds(x[8] + (w[8] - box) / 2, ry + (RH - box) / 2, box, box);
-            sr[i].SetBounds(x[9] + (w[9] - box) / 2, ry + (RH - box) / 2, box, box);
-            bd[i].SetBounds(x[10] + (w[10] - box) / 2, ry + (RH - box) / 2, box, box);
+            // slider toggles (painted by NovaCheckPaint for the passenger grid)
+            int th = Nv(20);
+            ch[i].SetBounds(x[8] + (w[8] - tgW) / 2, ry + (RH - th) / 2, tgW, th);
+            sr[i].SetBounds(x[9] + (w[9] - tgW) / 2, ry + (RH - th) / 2, tgW, th);
+            bd[i].SetBounds(x[10] + (w[10] - tgW) / 2, ry + (RH - th) / 2, tgW, th);
         }
 
         return Nv(y0 + 5 * step) + RH + Nv(12);
@@ -5693,11 +5738,39 @@ internal class frmAddTkt : Form
         CheckBox c = sender as CheckBox;
         if (c == null || c.Width < 6) return;
         Graphics g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
+        // clear WITHOUT anti-aliasing: an AA fill only half-covers the first/last pixel column and the
+        // native check box border showed through there as a thin "|" next to every box / slider
+        g.SmoothingMode = SmoothingMode.None;
         using (SolidBrush clear = new SolidBrush(NV_Card)) g.FillRectangle(clear, c.ClientRectangle);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
 
         // passenger-grid boxes never show text (some carry a stray caption that drew a "|")
         bool grid = c.Parent == CGAA0;
+        if (grid)
+        {
+            // Child / Senior / Bed: iOS-style slider (track + knob), same Checked state underneath
+            bool son = c.Checked, shot = novaHot.Contains(c), sen = c.Enabled;
+            int th = Math.Min(c.Height - 2, Nv(18)), tw = Math.Min(c.Width - 2, Nv(32));
+            RectangleF tr = new RectangleF((c.Width - tw) / 2f, (c.Height - th) / 2f, tw, th);
+            Color track = !sen ? Color.FromArgb(226, 232, 240)
+                        : son ? (shot ? NovaMix(NV_Orange, Color.White, 0.12f) : NV_Orange)
+                        : (shot ? Color.FromArgb(186, 200, 222) : Color.FromArgb(203, 213, 225));
+            using (GraphicsPath tp = new GraphicsPath())
+            {
+                float d = tr.Height;
+                tp.AddArc(tr.X, tr.Y, d, d, 90, 180);
+                tp.AddArc(tr.Right - d, tr.Y, d, d, 270, 180);
+                tp.CloseFigure();
+                using (SolidBrush b = new SolidBrush(track)) g.FillPath(b, tp);
+            }
+            float kd = tr.Height - NvF(4f);
+            float kx = son ? tr.Right - NvF(2f) - kd : tr.X + NvF(2f);
+            RectangleF kr = new RectangleF(kx, tr.Y + NvF(2f), kd, kd);
+            using (SolidBrush sh = new SolidBrush(Color.FromArgb(40, 0, 0, 0)))
+                g.FillEllipse(sh, kr.X, kr.Y + NvF(1f), kr.Width, kr.Height);
+            using (SolidBrush kb = new SolidBrush(sen ? Color.White : Color.FromArgb(241, 245, 249))) g.FillEllipse(kb, kr);
+            return;
+        }
         string text = grid ? "" : (c.Text ?? "").Trim();
         bool hasText = text.Length > 0;
         int s = Nv(16);
