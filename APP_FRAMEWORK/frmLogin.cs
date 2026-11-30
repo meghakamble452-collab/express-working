@@ -582,6 +582,29 @@ public partial class frmLogin : Form
         byteNovaServerLoader.Refresh();
     }
 
+    private void HideServerResponseLoader()
+    {
+        try { if (byteNovaServerLoader != null) byteNovaServerLoader.Visible = false; }
+        catch { }
+    }
+
+    private void ShowLoginError(string message, string caption, MessageBoxIcon icon)
+    {
+        Action show = delegate
+        {
+            HideServerResponseLoader();
+            try { MessageBox.Show(this, message, caption, MessageBoxButtons.OK, icon); }
+            catch { MessageBox.Show(message, caption, MessageBoxButtons.OK, icon); }
+        };
+        try
+        {
+            if (IsHandleCreated && InvokeRequired) Invoke(show);
+            else if (IsHandleCreated) show();
+            else MessageBox.Show(message, caption, MessageBoxButtons.OK, icon);
+        }
+        catch { MessageBox.Show(message, caption, MessageBoxButtons.OK, icon); }
+    }
+
     private void ByteNovaServerLoaderPaint(object sender, PaintEventArgs e)
     {
         PictureBox box = sender as PictureBox;
@@ -1042,10 +1065,9 @@ public partial class frmLogin : Form
         bool result = false;
         if (!NetworkInterface.GetIsNetworkAvailable())
         {
-            Form owner = Program.smethod_7();
             string text6 = "Internet Not Connected! Please Connect Internet";
             string caption = "Restart Application";
-            MessageBox.Show(owner, text6, caption, MessageBoxButtons.OK);
+            ShowLoginError(text6, caption, MessageBoxIcon.Warning);
             Environment.Exit(0);
         }
         string object_ = "Connecting To Server.......";
@@ -1143,9 +1165,8 @@ public partial class frmLogin : Form
                             string string_4 = "message\"";
                             string string_5 = "\"";
                             string text13 = method_1(string_3, string_4, string_5);
-                            Form owner3 = Program.TopMost_();
                             string caption3 = "DeActivate";
-                            MessageBox.Show(owner3, text13, caption3, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+                            ShowLoginError(text13, caption3, MessageBoxIcon.Hand);
                             Environment.Exit(0);
                         }
                         string text14 = text5;
@@ -1250,10 +1271,9 @@ public partial class frmLogin : Form
                                 string text23 = "Paid";
                                 if (flag2 & (text18 != text23))
                                 {
-                                    Form owner5 = Program.TopMost_();
-                                    string text24 = "ID Deactivated\nID Un-Paid hone ki Wajeh se De-Activate ho gai hai\nAgar Aapka Payment Clear hai to Seller se Bolke Paid Karayen";
+                                    string text24 = "...";
                                     string caption5 = "UNPAID KEY";
-                                    MessageBox.Show(owner5, text24, caption5, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+                                    ShowLoginError(text24, caption5, MessageBoxIcon.Asterisk);
                                     Environment.Exit(0);
                                     Application.Exit();
                                 }
@@ -1263,10 +1283,9 @@ public partial class frmLogin : Form
                                 if (text18 == text26)
                                 {
                                     Program.UnpaidKey = true;
-                                    Form owner6 = Program.TopMost_();
-                                    string text27 = "Aapki ID Unpaid hai\nUnpaid ID Kabhi bhi Deactivate ho sakti hai\nAgar Aapka Payment Clear hai to Seller se Bolke Paid Karayen";
+                                    string text27 = "...";
                                     string caption6 = "UNPAID KEY";
-                                    MessageBox.Show(owner6, text27, caption6, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+                                    ShowLoginError(text27, caption6, MessageBoxIcon.Asterisk);
                                 }
                             }
                             Program.KeyStatus = text18;
@@ -1276,9 +1295,7 @@ public partial class frmLogin : Form
                             Strings.Split(expression, delimiter);
                             if (!flag)
                             {
-                                Form owner7 = Program.smethod_7();
-                                string caption7 = "Express";
-                                MessageBox.Show(owner7, text15, caption7, MessageBoxButtons.OK);
+                                ShowLoginError(text15, "Express", MessageBoxIcon.Information);
                                 Environment.Exit(0);
                             }
                             if (!flag)
@@ -1396,9 +1413,7 @@ public partial class frmLogin : Form
                         string string_46 = "message\"";
                         string string_47 = "\"";
                         string text38 = method_1(string_45, string_46, string_47);
-                        Form owner8 = Program.smethod_7();
-                        string caption8 = "Express";
-                        MessageBox.Show(owner8, text38, caption8, MessageBoxButtons.OK);
+                        ShowLoginError(text38, "Express", MessageBoxIcon.Information);
                         result = false;
                         goto end_IL_029f;
                     IL_0a34:
