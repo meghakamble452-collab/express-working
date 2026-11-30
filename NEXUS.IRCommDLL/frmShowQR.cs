@@ -318,7 +318,21 @@ public class frmShowQR : Form
             pictureBox1.Invalidate(new Rectangle(Math.Max(0, mx - 8), 0, 8, H));
             pictureBox1.Invalidate(new Rectangle(Math.Max(0, W - mx), 0, 8, H));
         };
-        qTimer.Start();
+        // A WinForms Timer ticks on the thread that STARTS it. Start it on the popup's own window
+        // thread (HandleCreated / when shown), not in the constructor: if the app builds this form on
+        // one thread and shows it on another, a timer started here would never tick, and the close
+        // polling fallback would be dead.
+        int qTimerThread = -1;
+        Action qEnsureTimer = () =>
+        {
+            int tid = System.Threading.Thread.CurrentThread.ManagedThreadId;
+            if (IsDisposed || (qTimer.Enabled && qTimerThread == tid)) return;
+            try { qTimer.Stop(); } catch { }                       // a timer on another thread is retired
+            qTimer.Start();                                         // ...and restarted on this (the window's) thread
+            qTimerThread = tid;
+        };
+        HandleCreated += (s, he) => qEnsureTimer();
+        VisibleChanged += (s, ve) => { if (Visible) qEnsureTimer(); };
         FormClosed += (s, fe) => { qTimer.Stop(); qTimer.Dispose(); };
         Disposed += (s, de) => { qTimer.Stop(); if (qCrisp != null) { qCrisp.Dispose(); qCrisp = null; } };
 
@@ -735,13 +749,16 @@ public class frmShowQR : Form
             try
             {
                 bool want = Visible && !IsDisposed && WindowState != FormWindowState.Minimized;
-                IntPtr h = qSt.Handle;
                 if (want)
                 {
+                    // The sticker's window is created HERE, on the thread that shows the popup (never in
+                    // the constructor): a window created on another thread draws fine (layered) but its
+                    // clicks queue on that thread and are never processed.
+                    IntPtr h = qSt.Handle;
                     qStRender();
                     if (!qStShown) { qCall("ShowWindow", new object[] { h, 4 }); qStShown = true; }   // SW_SHOWNOACTIVATE
                 }
-                else if (qStShown) { qCall("ShowWindow", new object[] { h, 0 }); qStShown = false; qStState = 0; }
+                else if (qStShown && qSt.IsHandleCreated) { qCall("ShowWindow", new object[] { qSt.Handle, 0 }); qStShown = false; qStState = 0; }
             }
             catch { }
         };
@@ -779,7 +796,7 @@ public class frmShowQR : Form
                 qSt.MouseLeave += (s, me) => { if (qStState != 0) { qStState = 0; qStRender(); } };
                 qSt.MouseDown += (s, me) => { if (me.Button == MouseButtons.Left && onDisc(me.Location)) { qStState = 2; qStRender(); } };
                 qSt.MouseUp += (s, me) => { if (me.Button == MouseButtons.Left && onDisc(me.Location)) qUserClose(); };
-                IntPtr forceHandle = qSt.Handle;                                 // create now (ex-style applied)
+                // (handle is created lazily in qStSync, on the thread that shows the popup)
                 // follow the popup: position, visibility; destroyed with it
                 Move += (s, e2) => qStSync();
                 Resize += (s, e2) => qStSync();

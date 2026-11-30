@@ -2554,8 +2554,10 @@ internal class TCntrl : UserControl
 
         // ---- status strip (same rectangle the blink timer repaints) ----
         bool statusBlinking = timer_1 != null && timer_1.Enabled;
-        // Raised OFF-WHITE status panel; Segoe UI text coloured by the status, gently "breathing" (1.00 <-> 1.04).
+        // Raised OFF-WHITE status panel; Segoe UI text coloured by the status, gently "breathing" (1.00 <-> 1.07).
         // While blinking, the "hot" phase intensifies the border + glow in the status colour.
+        // Yellow "attention" states (display only): fast-blink gold for payment selection / final count / PNR request,
+        // permanent gold for "choice of confirm" / "berth not met".
         bool hotPhase = statusBlinking && !_byteNovaStatusBlinkOn;
         Rectangle sr = XT_STATUS;
         RectangleF srf = new RectangleF(sr.X, sr.Y, sr.Width - 1, sr.Height - 1);
@@ -2563,44 +2565,77 @@ internal class TCntrl : UserControl
             ? lblStatus.Text.Trim()
             : "Ready [ Bkg Fare Limit : 0 ]";
         Color sc = XtStatusColor(liveStatus);
+        Color[] pal = XtStatusPalette(sc);   // Tailwind-style tint: [0]=100 [1]=200 [2]=300 [3]=400 [4]=500 [5]=text 800/900
+        int attention = XtAttention(liveStatus);                    // 0 none, 1 fast blink, 2 permanent
+        bool fastOn = (_xtBreathClock.ElapsedMilliseconds / 300) % 2 == 0;
+        bool goldOn = attention == 2 || (attention == 1 && fastOn);
+        Color gold = Color.FromArgb(202, 138, 4);
+        Color deepGold = Color.FromArgb(161, 98, 7);
+        if (attention != 0) { sc = gold; hotPhase = false; }
 
         // layered soft shadow below (lifted look) - fits inside XtStatusRepaintRect
         XtFill(g, new RectangleF(srf.X - 1, srf.Y + 1.5f, srf.Width + 2, srf.Height + 3f), 11, Color.FromArgb(18, 15, 23, 42), Color.Empty);
         XtFill(g, new RectangleF(srf.X - 0.5f, srf.Y + 2.5f, srf.Width + 1, srf.Height + 1.5f), 10, Color.FromArgb(26, 15, 23, 42), Color.Empty);
         XtFill(g, new RectangleF(srf.X, srf.Y + 1.2f, srf.Width, srf.Height), 9, Color.FromArgb(34, 15, 23, 42), Color.Empty);
-        // faint glow in the status colour (stronger in the blink phase)
+        // glow in the status colour (stronger in the blink phase / gold-on look)
+        int glowA = goldOn ? 150 : hotPhase ? 150 : statusBlinking ? 80 : 45;
         using (GraphicsPath gp = XtRound(RectangleF.Inflate(srf, 1.5f, 1.5f), 10.5f))
-        using (Pen glowPen = new Pen(Color.FromArgb(hotPhase ? 150 : statusBlinking ? 80 : 45, sc), hotPhase ? 3.2F : 2.4F))
+        using (Pen glowPen = new Pen(Color.FromArgb(glowA, goldOn ? Color.FromArgb(250, 204, 21) : attention == 0 ? pal[4] : sc), goldOn || hotPhase ? 3.2F : 2.4F))
             g.DrawPath(glowPen, gp);
         using (GraphicsPath body = XtRound(srf, 9))
         {
-            using (LinearGradientBrush bb = new LinearGradientBrush(sr, Color.FromArgb(255, 254, 251), Color.FromArgb(255, 249, 241), LinearGradientMode.Vertical))
-                g.FillPath(bb, body);
-            using (GraphicsPath ip = XtRound(RectangleF.Inflate(srf, -1f, -1f), 8))
-            using (Pen ipen = new Pen(Color.FromArgb(235, 255, 255, 255), 1F))
-                g.DrawPath(ipen, ip);
-            Color rim = hotPhase ? sc : XtMix(Color.FromArgb(236, 214, 186), sc, 0.25f);
-            using (Pen rp = new Pen(rim, hotPhase ? 1.6F : 1F))
-                g.DrawPath(rp, body);
+            if (goldOn)
+            {
+                using (LinearGradientBrush bb = new LinearGradientBrush(sr, Color.FromArgb(250, 204, 21), Color.FromArgb(234, 179, 8), LinearGradientMode.Vertical))
+                    g.FillPath(bb, body);
+                Region oc = g.Clip;
+                g.SetClip(body, CombineMode.Intersect);
+                using (LinearGradientBrush sh = new LinearGradientBrush(new RectangleF(srf.X, srf.Y, srf.Width, srf.Height / 2f + 1),
+                    Color.FromArgb(70, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                    g.FillRectangle(sh, srf.X, srf.Y, srf.Width, srf.Height / 2f);
+                g.Clip = oc;
+                using (Pen rp = new Pen(gold, 1.4F))
+                    g.DrawPath(rp, body);
+            }
+            else
+            {
+                using (LinearGradientBrush bb = new LinearGradientBrush(sr,
+                    attention != 0 ? Color.FromArgb(255, 254, 251) : hotPhase ? pal[2] : pal[1],
+                    attention != 0 ? Color.FromArgb(255, 249, 241) : hotPhase ? pal[1] : pal[0], LinearGradientMode.Vertical))
+                    g.FillPath(bb, body);
+                using (GraphicsPath ip = XtRound(RectangleF.Inflate(srf, -1f, -1f), 8))
+                using (Pen ipen = new Pen(Color.FromArgb(235, 255, 255, 255), 1F))
+                    g.DrawPath(ipen, ip);
+                Color rim = attention != 0 ? gold : hotPhase ? pal[4] : pal[3];
+                using (Pen rp = new Pen(rim, hotPhase || attention != 0 ? 1.6F : 1F))
+                    g.DrawPath(rp, body);
+            }
         }
-        // left accent bar in the status colour
-        XtFill(g, new RectangleF(sr.X + 1, sr.Y + 7, 4, sr.Height - 14), 2, sc, Color.Empty);
+        // left accent bar (white on gold)
+        XtFill(g, new RectangleF(sr.X + 1, sr.Y + 7, 4, sr.Height - 14), 2, goldOn ? Color.White : attention != 0 ? sc : pal[4], Color.Empty);
 
-        // live LED dot in the status colour, with glow
+        // live LED dot - white on gold, golden on off-white; pulses with the fast blink
         int dcx = sr.X + 20, dcy = sr.Y + sr.Height / 2;
-        Color dotC = hotPhase ? XtMix(sc, Color.White, 0.15f) : sc;
-        using (SolidBrush halo2 = new SolidBrush(Color.FromArgb(hotPhase ? 70 : 38, dotC)))
+        Color dotC = goldOn ? Color.White : attention != 0 ? gold : pal[4];
+        float dotR = attention == 1 ? (fastOn ? 5f : 3.5f) : 4f;
+        using (SolidBrush halo2 = new SolidBrush(Color.FromArgb(hotPhase || goldOn ? 80 : 38, dotC)))
             g.FillEllipse(halo2, dcx - 9, dcy - 9, 18, 18);
-        using (SolidBrush halo = new SolidBrush(Color.FromArgb(80, dotC)))
+        using (SolidBrush halo = new SolidBrush(Color.FromArgb(90, dotC)))
             g.FillEllipse(halo, dcx - 6, dcy - 6, 12, 12);
         using (SolidBrush dot = new SolidBrush(dotC))
-            g.FillEllipse(dot, dcx - 4, dcy - 4, 8, 8);
+            g.FillEllipse(dot, dcx - dotR, dcy - dotR, dotR * 2, dotR * 2);
+        if (goldOn)
+            using (Pen dp = new Pen(Color.FromArgb(150, 120, 80, 0), 1f))
+                g.DrawEllipse(dp, dcx - dotR, dcy - dotR, dotR * 2, dotR * 2);
         using (SolidBrush spec = new SolidBrush(Color.FromArgb(200, 255, 255, 255)))
             g.FillEllipse(spec, dcx - 2.5f, dcy - 3, 3, 2.5f);
 
-        // breathing text (timer repaints only the strip)
+        // breathing text (timer repaints only the strip); breathing pauses during the fast blink
         XtEnsureBreath();
-        XtDrawStatusText(g, liveStatus, new Rectangle(sr.X + 34, sr.Y + 1, sr.Width - 44, sr.Height - 2), sc, XtBreathScale());
+        float breath = attention == 1 ? 1f : XtBreathScale();
+        Color textC = goldOn ? Color.White : attention != 0 ? deepGold : pal[5];
+        Color pillC = goldOn ? Color.FromArgb(146, 64, 14) : attention != 0 ? gold : pal[6];   // number-pill colour
+        XtDrawStatusText(g, liveStatus, new Rectangle(sr.X + 34, sr.Y + 1, sr.Width - 44, sr.Height - 2), textC, breath, goldOn, pillC);
 
         // ---- row 1 : Journey + Train / Quota ----
         XtCard(g, XT_ROW1);
@@ -4523,6 +4558,41 @@ internal class TCntrl : UserControl
 
     // ---------- status strip: colour by status + breathing text ----------
 
+    // Yellow "attention" states from the CURRENT status text (case-insensitive, display only):
+    //   2 = permanent gold : "choice of confirm" or "berth not met"
+    //   1 = fast-blink gold: "selecting" + "payment" | "final count" | "requesting for pnr" | "requesting pnr"
+    //   0 = none
+    private static int XtAttention(string s)
+    {
+        string t = (s ?? "").ToLowerInvariant();
+        if (t.Contains("choice of confirm") || t.Contains("berth not met") || t.Contains("berths not met")) return 2;
+        if ((t.Contains("selecting") && t.Contains("payment")) || t.Contains("final count") ||
+            t.Contains("requesting for pnr") || t.Contains("requesting pnr")) return 1;
+        return 0;
+    }
+
+    // Tailwind-style tints for each status category (display only):
+    // returns { 100, 200, 300, 400, 500, text (800 / amber-900) }.
+    private static Color[] XtStatusPalette(Color sc)
+    {
+        Func<int, int, int, Color> C = (r, g, b) => Color.FromArgb(r, g, b);
+        int key = sc.ToArgb();
+        if (key == Color.FromArgb(22, 163, 74).ToArgb())     // green
+            return new[] { C(220, 252, 231), C(187, 247, 208), C(134, 239, 172), C(74, 222, 128), C(34, 197, 94), C(22, 101, 52), C(22, 163, 74), C(21, 128, 61) };
+        if (key == Color.FromArgb(37, 99, 235).ToArgb())     // blue
+            return new[] { C(219, 234, 254), C(191, 219, 254), C(147, 197, 253), C(96, 165, 250), C(59, 130, 246), C(30, 64, 175), C(37, 99, 235), C(29, 78, 216) };
+        if (key == Color.FromArgb(124, 58, 237).ToArgb())    // purple
+            return new[] { C(243, 232, 255), C(233, 213, 255), C(216, 180, 254), C(192, 132, 252), C(168, 85, 247), C(107, 33, 168), C(147, 51, 234), C(126, 34, 206) };
+        if (key == Color.FromArgb(13, 148, 136).ToArgb())    // teal
+            return new[] { C(204, 251, 241), C(153, 246, 228), C(94, 234, 212), C(45, 212, 191), C(20, 184, 166), C(17, 94, 89), C(13, 148, 136), C(15, 118, 110) };
+        if (key == Color.FromArgb(217, 119, 6).ToArgb())     // amber
+            return new[] { C(254, 243, 199), C(253, 230, 138), C(252, 211, 77), C(251, 191, 36), C(245, 158, 11), C(120, 53, 15), C(217, 119, 6), C(180, 83, 9) };
+        if (key == Color.FromArgb(220, 38, 38).ToArgb())     // red
+            return new[] { C(254, 226, 226), C(254, 202, 202), C(252, 165, 165), C(248, 113, 113), C(239, 68, 68), C(153, 27, 27), C(220, 38, 38), C(185, 28, 28) };
+        // bhagwa default (ready / other) -> orange
+        return new[] { C(255, 237, 213), C(254, 215, 170), C(253, 186, 116), C(251, 146, 60), C(249, 115, 22), C(154, 52, 18), C(234, 88, 12), C(194, 65, 12) };
+    }
+
     // Display-only colour for the CURRENT status text (case-insensitive keywords; first match wins).
     private static Color XtStatusColor(string s)
     {
@@ -4565,16 +4635,199 @@ internal class TCntrl : UserControl
         if (_xtBreathTimer != null) _xtBreathTimer.Stop();
     }
 
-    // Smooth 2.4 s sine between 1.00 and 1.04.
+    // Smooth 2.4 s sine between 1.00 and 1.07.
     private float XtBreathScale()
     {
         double t = _xtBreathClock.Elapsed.TotalSeconds;
-        return (float)(1.0 + 0.02 * (1.0 - Math.Cos(2.0 * Math.PI * t / 2.4)));
+        return (float)(1.0 + 0.035 * (1.0 - Math.Cos(2.0 * Math.PI * t / 2.4)));
     }
 
-    // Segoe UI Bold status text: as large as fits (15..17px, shrinking for long text), soft shadow,
+    // Status text with NUMBER runs (digits, plus ':' / '.' between digits) shown as white digits in a
+    // coloured pill, ~1.2x the word size, tabular width ('8' per digit) so a ticking countdown never jitters.
+    // Words keep the plain style. Without digits it falls back to the plain renderer.
+    private static void XtDrawStatusText(Graphics g, string text, Rectangle r, Color c, float scale, bool whiteOnGold, Color pillC)
+    {
+        if (string.IsNullOrEmpty(text) || r.Width < 10 || r.Height < 8) return;
+        bool hasDigit = false;
+        foreach (char ch in text) if (char.IsDigit(ch)) { hasDigit = true; break; }
+        if (!hasDigit) { XtDrawStatusTextPlain(g, text, r, c, scale, whiteOnGold); return; }
+
+        // split into runs
+        List<string> runs = new List<string>();
+        List<bool> isNum = new List<bool>();
+        for (int i = 0; i < text.Length; )
+        {
+            bool num = XtIsNumChar(text, i);
+            int j = i + 1;
+            while (j < text.Length && XtIsNumChar(text, j) == num) j++;
+            runs.Add(text.Substring(i, j - i));
+            isNum.Add(num);
+            i = j;
+        }
+
+        FontFamily wordFam = new FontFamily("Segoe UI");
+        FontFamily numFam;
+        FontStyle numStyle;
+        try { numFam = new FontFamily("Segoe UI Black"); numStyle = FontStyle.Regular; }
+        catch { numFam = new FontFamily("Segoe UI"); numStyle = FontStyle.Bold; }
+        using (wordFam)
+        using (numFam)
+        using (StringFormat sf = (StringFormat)StringFormat.GenericTypographic.Clone())
+        {
+            sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces;
+            const float maxScale = 1.07f;
+            float room = r.Width - 6;
+            float px = 20f, npx = 24f, padX = 6f, gapX = 3f, pillH = 0f;
+            float[] adv = new float[runs.Count];
+            float total = 0f;
+            for (px = 20f; px >= 10f; px -= 0.5f)
+            {
+                npx = px * 1.2f;
+                padX = Math.Max(4f, npx * 0.26f);
+                gapX = Math.Max(2f, px * 0.18f);
+                total = 0f;
+                using (Font wf = new Font(wordFam, px, FontStyle.Bold, GraphicsUnit.Pixel))
+                using (Font nf = new Font(numFam, npx, numStyle, GraphicsUnit.Pixel))
+                {
+                    for (int k = 0; k < runs.Count; k++)
+                    {
+                        if (isNum[k])
+                        {
+                            string tab = System.Text.RegularExpressions.Regex.Replace(runs[k], "[0-9]", "8");
+                            adv[k] = g.MeasureString(tab, nf, PointF.Empty, sf).Width + padX * 2 + gapX * 2;
+                        }
+                        else adv[k] = g.MeasureString(runs[k], wf, PointF.Empty, sf).Width;
+                        total += adv[k];
+                    }
+                    pillH = nf.Size * 0.80f + 6f;
+                }
+                if (total * maxScale <= room && pillH * maxScale <= r.Height - 2) break;
+            }
+
+            // still too long even at the smallest size: fall back to the plain renderer (it ellipsizes)
+            if (total * maxScale > room) { XtDrawStatusTextPlain(g, text, r, c, scale, whiteOnGold); return; }
+
+            // build geometry at origin, then centre-scale like the breathing does
+            GraphicsPath words = new GraphicsPath();
+            List<GraphicsPath> numPaths = new List<GraphicsPath>();
+            List<RectangleF> pills = new List<RectangleF>();
+            float x = 0f;
+            float lineMid = 0f;
+            using (GraphicsPath probe = new GraphicsPath())
+            {
+                probe.AddString("Hg", wordFam, (int)FontStyle.Bold, px, PointF.Empty, sf);
+                RectangleF pb = probe.GetBounds();
+                lineMid = pb.Y + pb.Height * 0.52f;     // visual middle of the word line
+            }
+            for (int k = 0; k < runs.Count; k++)
+            {
+                if (!isNum[k])
+                {
+                    words.AddString(runs[k], wordFam, (int)FontStyle.Bold, px, new PointF(x, 0), sf);
+                }
+                else
+                {
+                    RectangleF pr = new RectangleF(x + gapX, lineMid - pillH / 2f, adv[k] - gapX * 2, pillH);
+                    pills.Add(pr);
+                    GraphicsPath np = new GraphicsPath();
+                    np.AddString(runs[k], numFam, (int)numStyle, npx, PointF.Empty, sf);
+                    RectangleF nb = np.GetBounds();
+                    using (Matrix nm = new Matrix())
+                    {
+                        nm.Translate(pr.X + (pr.Width - nb.Width) / 2f - nb.X, pr.Y + (pr.Height - nb.Height) / 2f - nb.Y);
+                        np.Transform(nm);
+                    }
+                    numPaths.Add(np);
+                }
+                x += adv[k];
+            }
+
+            RectangleF all = new RectangleF(0, lineMid - pillH / 2f, total, pillH);
+            float baseX = (float)Math.Round(r.X + 3 + total * (maxScale - 1f) / 2f);
+            float baseY = (float)Math.Round(r.Y + r.Height / 2f - lineMid);
+            float cxp = all.X + all.Width / 2f, cyp = lineMid;
+            using (Matrix m = new Matrix())
+            {
+                m.Translate(baseX + cxp, baseY + cyp);
+                m.Scale(scale, scale);
+                m.Translate(-cxp, -cyp);
+                words.Transform(m);
+                foreach (GraphicsPath np in numPaths) np.Transform(m);
+                for (int k = 0; k < pills.Count; k++)
+                {
+                    PointF[] pts = { pills[k].Location, new PointF(pills[k].Right, pills[k].Bottom) };
+                    m.TransformPoints(pts);
+                    pills[k] = RectangleF.FromLTRB(pts[0].X, pts[0].Y, pts[1].X, pts[1].Y);
+                }
+            }
+
+            SmoothingMode smm = g.SmoothingMode;
+            PixelOffsetMode pm = g.PixelOffsetMode;
+            CompositingQuality cq = g.CompositingQuality;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.CompositingQuality = CompositingQuality.HighQuality;
+
+            // words: same look as the plain renderer
+            if (words.PointCount > 0)
+            {
+                using (GraphicsPath s1 = (GraphicsPath)words.Clone())
+                using (Matrix sm1 = new Matrix())
+                {
+                    sm1.Translate(0, 1.2f);
+                    s1.Transform(sm1);
+                    using (SolidBrush sb = new SolidBrush(whiteOnGold ? Color.FromArgb(150, 120, 80, 0) : Color.FromArgb(153, 255, 255, 255))) g.FillPath(sb, s1);
+                }
+                if (whiteOnGold)
+                    using (Pen op = new Pen(Color.FromArgb(153, 120, 80, 0), 2f)) { op.LineJoin = LineJoin.Round; g.DrawPath(op, words); }
+                RectangleF wb = words.GetBounds();
+                using (LinearGradientBrush fb = new LinearGradientBrush(
+                    new RectangleF(wb.X, wb.Y - 1, Math.Max(1, wb.Width), Math.Max(2, wb.Height + 2)),
+                    whiteOnGold ? Color.White : XtMixS(c, Color.White, 0.06f),
+                    whiteOnGold ? Color.FromArgb(255, 252, 240) : XtMixS(c, Color.Black, 0.12f), LinearGradientMode.Vertical))
+                    g.FillPath(fb, words);
+            }
+
+            // number pills: small shadow, 600 -> 700 gradient, inner top highlight, white heavy digits
+            for (int k = 0; k < pills.Count; k++)
+            {
+                RectangleF pr = pills[k];
+                float rad = pr.Height / 2f * 0.8f;
+                XtFill(g, new RectangleF(pr.X, pr.Y + 1.5f, pr.Width, pr.Height), rad, Color.FromArgb(60, 0, 0, 0), Color.Empty);
+                using (GraphicsPath pp = XtRound(pr, rad))
+                {
+                    using (LinearGradientBrush pbB = new LinearGradientBrush(pr, XtMixS(pillC, Color.White, 0.08f), XtMixS(pillC, Color.Black, 0.18f), LinearGradientMode.Vertical))
+                        g.FillPath(pbB, pp);
+                    Region oc = g.Clip;
+                    g.SetClip(pp, CombineMode.Intersect);
+                    using (LinearGradientBrush hb = new LinearGradientBrush(new RectangleF(pr.X, pr.Y, pr.Width, pr.Height / 2f + 1),
+                        Color.FromArgb(70, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical))
+                        g.FillRectangle(hb, pr.X, pr.Y, pr.Width, pr.Height / 2f);
+                    g.Clip = oc;
+                    using (Pen ep = new Pen(Color.FromArgb(90, 255, 255, 255), 1f)) g.DrawPath(ep, pp);
+                }
+                GraphicsPath np = numPaths[k];
+                using (GraphicsPath ns = (GraphicsPath)np.Clone())
+                using (Matrix nsm = new Matrix())
+                {
+                    nsm.Translate(0, 1f);
+                    ns.Transform(nsm);
+                    using (SolidBrush nsb = new SolidBrush(Color.FromArgb(90, 0, 0, 0))) g.FillPath(nsb, ns);
+                }
+                using (SolidBrush wbB = new SolidBrush(Color.White)) g.FillPath(wbB, np);
+            }
+
+            g.SmoothingMode = smm;
+            g.PixelOffsetMode = pm;
+            g.CompositingQuality = cq;
+            words.Dispose();
+            foreach (GraphicsPath np in numPaths) np.Dispose();
+        }
+    }
+
+    // Segoe UI Bold status text: as large as fits (up to 20px, shrinking for long text), soft shadow,
     // drawn as a high-quality anti-aliased path scaled around its centre so the breathing stays crisp.
-    private static void XtDrawStatusText(Graphics g, string text, Rectangle r, Color c, float scale)
+    private static void XtDrawStatusTextPlain(Graphics g, string text, Rectangle r, Color c, float scale, bool whiteOnGold = false)
     {
         if (string.IsNullOrEmpty(text) || r.Width < 10 || r.Height < 8) return;
         using (FontFamily fam = new FontFamily("Segoe UI"))
@@ -4584,7 +4837,7 @@ internal class TCntrl : UserControl
             string s = text;
             GraphicsPath p = null;
             RectangleF b = RectangleF.Empty;
-            const float maxPx = 17f, minPx = 11f;
+            const float maxPx = 20f, minPx = 11f;
             float room = r.Width - 6;
             for (float px = maxPx; ; px -= 0.5f)
             {
@@ -4593,7 +4846,7 @@ internal class TCntrl : UserControl
                 p.AddString(s, fam, (int)FontStyle.Bold, px, new PointF(0, 0), sf);
                 b = p.GetBounds();
                 // must still fit at the largest breathing scale
-                if (b.Width * 1.04f <= room && b.Height * 1.04f <= r.Height - 4) break;
+                if (b.Width * 1.07f <= room && b.Height * 1.07f <= r.Height - 4) break;
                 if (px <= minPx)
                 {
                     if (s.Length <= 2) break;
@@ -4605,7 +4858,7 @@ internal class TCntrl : UserControl
             using (p)
             {
                 // anchor: left-aligned, vertically centred; scale around the text centre
-                float baseX = (float)Math.Round(r.X + 3 + (b.Width * 0.04f) / 2f - b.X);
+                float baseX = (float)Math.Round(r.X + 3 + (b.Width * 0.07f) / 2f - b.X);
                 float baseY = (float)Math.Round(r.Y + (r.Height - b.Height) / 2f - b.Y);
                 float cxp = b.X + b.Width / 2f, cyp = b.Y + b.Height / 2f;
                 using (Matrix m = new Matrix())
@@ -4628,16 +4881,18 @@ internal class TCntrl : UserControl
                 {
                     sm1.Translate(0, 1.2f);
                     s1.Transform(sm1);
-                    using (SolidBrush sb = new SolidBrush(Color.FromArgb(55, XtMixS(c, Color.Black, 0.55f)))) g.FillPath(sb, s1);
+                    using (SolidBrush sb = new SolidBrush(whiteOnGold ? Color.FromArgb(150, 120, 80, 0) : Color.FromArgb(153, 255, 255, 255))) g.FillPath(sb, s1);
                     sm1.Reset(); sm1.Translate(0, 0.8f);
                     s1.Transform(sm1);
-                    using (SolidBrush sb2 = new SolidBrush(Color.FromArgb(22, 0, 0, 0))) g.FillPath(sb2, s1);
+                    using (SolidBrush sb2 = new SolidBrush(Color.FromArgb(whiteOnGold ? 22 : 0, 0, 0, 0))) g.FillPath(sb2, s1);
                 }
-                // solid face in the status colour, a touch deeper at the bottom
+                if (whiteOnGold)   // dark golden outline keeps WHITE text readable on yellow
+                    using (Pen op = new Pen(Color.FromArgb(153, 120, 80, 0), 2f)) { op.LineJoin = LineJoin.Round; g.DrawPath(op, p); }
+                // solid face in the status colour, a touch deeper at the bottom (pure white on the gold look)
                 RectangleF fbr = p.GetBounds();
                 using (LinearGradientBrush fb = new LinearGradientBrush(
                     new RectangleF(fbr.X, fbr.Y - 1, Math.Max(1, fbr.Width), Math.Max(2, fbr.Height + 2)),
-                    XtMixS(c, Color.White, 0.06f), XtMixS(c, Color.Black, 0.12f), LinearGradientMode.Vertical))
+                    whiteOnGold ? Color.White : XtMixS(c, Color.White, 0.06f), whiteOnGold ? Color.FromArgb(255, 252, 240) : XtMixS(c, Color.Black, 0.12f), LinearGradientMode.Vertical))
                     g.FillPath(fb, p);
 
                 g.SmoothingMode = sm;
