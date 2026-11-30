@@ -105,11 +105,45 @@ public class frmCombine : Form
     //  after each tab loads, becomes visible or resizes â€” this design always wins.
     // =====================================================================
 
+    // Base sizes at 100%; every use goes through S() so they follow the DPI factor _k.
     private const int PAD = 18;          // inner margin of a tab
     private const int FIELD_H = 34;      // height of every input box
     private const int ROW_GAP = 10;      // vertical gap between two rows
     private const int INLINE_GAP = 10;   // gap between items in the same row
     private const int SAVE_H = 40;
+
+    // ---- DPI: the manifest is system-DPI aware, so this popup scales itself ----
+    // ONE factor (_k) for the whole popup: system DPI / 96, reduced only when the
+    // scaled popup would not fit the working area (never below 1, so 100% is untouched).
+    // Fonts are given in pixels (pt * 96/72 * _k) - the same size Windows would use for
+    // that point size at this DPI - so text and boxes always scale together.
+    private const int DESIGN_W = 880;    // client size of the popup at 100%
+    private const int DESIGN_H = 726;    // (credit-card tab is the tallest)
+    private float _k = 1f;
+
+    private static float DpiK()
+    {
+        float dpi = 96f;
+        try { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX; }
+        catch { dpi = 96f; }
+        return Math.Max(1f, dpi / 96f);
+    }
+
+    private static float FitK(float k, Rectangle wa)
+    {
+        float fit = Math.Min((wa.Height - 20f) / DESIGN_H, (wa.Width - 20f) / DESIGN_W);
+        return Math.Max(1f, Math.Min(k, fit));
+    }
+
+    private int S(float v)
+    {
+        return (int)Math.Round(v * _k);
+    }
+
+    private Font PtFont(string name, float pt, FontStyle style)
+    {
+        return new Font(name, pt * 96f / 72f * _k, style, GraphicsUnit.Pixel);
+    }
 
     private static readonly Color CInk = Color.FromArgb(17, 40, 72);
     private static readonly Color CLabel = Color.FromArgb(28, 52, 88);
@@ -138,6 +172,9 @@ public class frmCombine : Form
         public List<FieldBox> Boxes = new List<FieldBox>();
         public List<Control> OldPanels = new List<Control>();
         public int Needed;
+        // 100% bounds of the saved-list card and of everything inside it (set by the tab)
+        public Size HostBase;
+        public Dictionary<Control, Rectangle> HostKids = new Dictionary<Control, Rectangle>();
     }
 
     private class Entry
@@ -170,28 +207,30 @@ public class frmCombine : Form
         SuspendLayout();
         try
         {
+            _k = FitK(DpiK(), Screen.FromPoint(Control.MousePosition).WorkingArea);
+
             BackColor = Color.FromArgb(233, 241, 252);
-            ClientSize = new Size(880, 660);
+            ClientSize = new Size(S(880), S(660));
             _pills = new BunifuThinButton2[3] { bunifuThinButton21, bunifuThinButton22, bunifuThinButton23 };
 
             pnlHeader.Dock = DockStyle.None;
-            pnlHeader.SetBounds(0, 0, ClientSize.Width, 48);
+            pnlHeader.SetBounds(0, 0, ClientSize.Width, S(48));
             pnlHeader.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             pnlHeader.BackColor = Color.FromArgb(18, 76, 196);
             pnlHeader.Paint -= ByteNovaHeaderPaint;
             pnlHeader.Paint += ByteNovaHeaderPaint;
 
             label5.AutoSize = false;
-            label5.SetBounds(20, 11, 540, 26);
-            label5.Text = "PAYMENT DETAILS   â€¢   BUILD " + Program.appversion;
-            label5.Font = new Font("Segoe UI Semibold", 11.5F, FontStyle.Bold);
+            label5.SetBounds(S(20), S(11), S(540), S(26));
+            label5.Text = "PAYMENT DETAILS   •   BUILD " + Program.appversion;
+            label5.Font = PtFont("Segoe UI Semibold", 11.5F, FontStyle.Bold);
             label5.ForeColor = Color.White;
             label5.TextAlign = ContentAlignment.MiddleLeft;
             label5.BackColor = Color.Transparent;
 
             bunifuImageButton1.Visible = false;
 
-            btnClose.SetBounds(ClientSize.Width - 46, 10, 30, 26);
+            btnClose.SetBounds(ClientSize.Width - S(46), S(10), S(30), S(26));
             btnClose.BackColor = Color.Transparent;
             btnClose.Region = null;
             btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -219,7 +258,7 @@ public class frmCombine : Form
                 _strip.Paint += StripPaint;
                 Controls.Add(_strip);
             }
-            _strip.SetBounds(0, 48, ClientSize.Width, 56);
+            _strip.SetBounds(0, S(48), ClientSize.Width, S(56));
             _strip.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             _strip.BackColor = Color.FromArgb(214, 232, 252);
 
@@ -231,12 +270,12 @@ public class frmCombine : Form
                 _pills[i].Tag = i;
             }
 
-            int gap = 10;
-            int left = 18;
+            int gap = S(10);
+            int left = S(18);
             int pw = (ClientSize.Width - (left * 2) - (gap * 2)) / 3;
-            bunifuThinButton21.SetBounds(left, 9, pw, 36);
-            bunifuThinButton22.SetBounds(left + pw + gap, 9, pw, 36);
-            bunifuThinButton23.SetBounds(left + ((pw + gap) * 2), 9, pw, 36);
+            bunifuThinButton21.SetBounds(left, S(9), pw, S(36));
+            bunifuThinButton22.SetBounds(left + pw + gap, S(9), pw, S(36));
+            bunifuThinButton23.SetBounds(left + ((pw + gap) * 2), S(9), pw, S(36));
 
             bunifuThinButton21.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             bunifuThinButton22.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
@@ -249,7 +288,7 @@ public class frmCombine : Form
             LayoutBody();
             BAAAA.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             BAAAA.BackColor = Color.White;
-            BAAAA.Padding = new Padding(16);
+            BAAAA.Padding = new Padding(S(16));
             BAAAA.Paint -= ByteNovaBodyPanelPaint;
             BAAAA.Paint += ByteNovaBodyPanelPaint;
 
@@ -273,7 +312,7 @@ public class frmCombine : Form
                 t.Resize += TabResize;
             }
 
-            bunifuElipse1.ElipseRadius = 14;
+            bunifuElipse1.ElipseRadius = S(14);
             ShapeForm();
 
             if (!_shapeHooked)
@@ -284,6 +323,8 @@ public class frmCombine : Form
             }
             Shown -= FormShown;
             Shown += FormShown;
+            Load -= FormLoadFit;
+            Load += FormLoadFit;
 
             method_0();
             CAAA0.Visible = true;
@@ -309,7 +350,20 @@ public class frmCombine : Form
     private void LayoutBody()
     {
         if (BAAAA == null) return;
-        BAAAA.SetBounds(18, 118, Math.Max(220, ClientSize.Width - 36), Math.Max(140, ClientSize.Height - 138));
+        BAAAA.SetBounds(S(18), S(118), Math.Max(S(220), ClientSize.Width - S(36)), Math.Max(S(140), ClientSize.Height - S(138)));
+    }
+
+    // Load runs before the window is first shown (the tabs' own Load handlers have
+    // already run): settle the final height now and centre it in the working area,
+    // so it opens in place instead of growing / moving after it is visible.
+    private void FormLoadFit(object sender, EventArgs e)
+    {
+        LayoutBody();
+        ApplyAll();
+        Rectangle wa = Screen.FromControl(this).WorkingArea;
+        if (Width > wa.Width) Width = wa.Width;
+        if (Height > wa.Height) Height = wa.Height;
+        Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top + (wa.Height - Height) / 2);
     }
 
     // ---------- re-apply triggers ----------
@@ -371,9 +425,9 @@ public class frmCombine : Form
         if (need <= 0) return;
 
         // header 48 + strip 56 + gap = 118, body padding 16*2, bottom margin 20
-        int want = 118 + 32 + need + 20;
+        int want = S(118) + S(32) + need + S(20);
         Rectangle wa = Screen.FromControl(this).WorkingArea;
-        want = Math.Min(want, wa.Height - 20);
+        want = Math.Min(want, wa.Height - S(20));
         if (want <= ClientSize.Height) return;
 
         ClientSize = new Size(ClientSize.Width, want);
@@ -404,16 +458,16 @@ public class frmCombine : Form
         if (_closeDown) r.Offset(0, 1);
         if (r.Width < 4 || r.Height < 4) return;
 
-        using (GraphicsPath p = RoundPath(r, 7))
+        using (GraphicsPath p = RoundPath(r, S(7)))
         {
             using (LinearGradientBrush b = new LinearGradientBrush(r, top, bot, LinearGradientMode.Vertical))
                 g.FillPath(b, p);
-            using (Pen edge = new Pen(Color.FromArgb(90, 255, 255, 255), 1f))
+            using (Pen edge = new Pen(Color.FromArgb(90, 255, 255, 255), 1f * _k))
                 g.DrawPath(edge, p);
         }
 
-        float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, a = 4.5f;
-        using (Pen x = new Pen(Color.White, 2f))
+        float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, a = 4.5f * _k;
+        using (Pen x = new Pen(Color.White, 2f * _k))
         {
             x.StartCap = LineCap.Round;
             x.EndCap = LineCap.Round;
@@ -434,6 +488,7 @@ public class frmCombine : Form
         public string BaseLabel;
         public int ShareIndex;
         public int ShareCount = 1;
+        public float K = 1f;             // the popup's DPI factor (border radius / width)
 
         public FieldBox()
         {
@@ -453,10 +508,10 @@ public class frmCombine : Form
             if (Hover) { penCol = Color.FromArgb(245, 146, 28); penW = 1.6f; }
             if (Active) { penCol = Color.FromArgb(222, 118, 10); penW = 2f; }
 
-            using (GraphicsPath p = RoundPath(r, 7))
+            using (GraphicsPath p = RoundPath(r, (int)Math.Round(7 * K)))
             {
                 using (SolidBrush b = new SolidBrush(Color.White)) e.Graphics.FillPath(b, p);
-                using (Pen pen = new Pen(penCol, penW)) e.Graphics.DrawPath(pen, p);
+                using (Pen pen = new Pen(penCol, penW * K)) e.Graphics.DrawPath(pen, p);
             }
         }
     }
@@ -464,15 +519,16 @@ public class frmCombine : Form
     private FieldBox WrapField(Control f, Control tab, Point tabPos)
     {
         FieldBox box = new FieldBox();
+        box.K = _k;
         box.Field = f;
         box.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        box.Location = new Point(tabPos.X - 5, tabPos.Y - 5);
-        box.Size = new Size(f.Width + 10, FIELD_H);
+        box.Location = new Point(tabPos.X - S(5), tabPos.Y - S(5));
+        box.Size = new Size(f.Width + S(10), S(FIELD_H));
         box.Visible = WantsVisible(f);
 
         if (f.Parent != null) f.Parent.Controls.Remove(f);
         f.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        f.Location = new Point(8, 6);
+        f.Location = new Point(S(8), S(6));
         box.Controls.Add(f);
         tab.Controls.Add(box);
         box.BringToFront();
@@ -543,25 +599,26 @@ public class frmCombine : Form
         Control f = box.Field;
         if (f == null) return;
         int w = box.Width;
+        int fh = box.Height;   // = S(FIELD_H)
 
         if (f is ComboBox)
         {
             int h = f.Height;
-            f.SetBounds(5, Math.Max(2, (FIELD_H - h) / 2), Math.Max(30, w - 10), h);
+            f.SetBounds(S(5), Math.Max(S(2), (fh - h) / 2), Math.Max(S(30), w - S(10)), h);
         }
         else
         {
             TextBoxBase tb = f as TextBoxBase;
             int h = f.Height;
-            if (tb != null && tb.Multiline) h = FIELD_H - 10;
-            h = Math.Min(h, FIELD_H - 6);
-            f.SetBounds(11, Math.Max(3, (FIELD_H - h) / 2), Math.Max(30, w - 22), h);
+            if (tb != null && tb.Multiline) h = fh - S(10);
+            h = Math.Min(h, fh - S(6));
+            f.SetBounds(S(11), Math.Max(S(3), (fh - h) / 2), Math.Max(S(30), w - S(22)), h);
         }
 
         if (box.CueLabel != null)
         {
             if (box.CueLabel.Font != f.Font) box.CueLabel.Font = f.Font;
-            box.CueLabel.SetBounds(f.Left, 4, f.Width, FIELD_H - 8);
+            box.CueLabel.SetBounds(f.Left, S(4), f.Width, fh - S(8));
             UpdateCue(box);
         }
     }
@@ -839,7 +896,8 @@ public class frmCombine : Form
             }
 
             // saved-list card on the right
-            int right = tab.ClientSize.Width - PAD;
+            int pad = S(PAD);
+            int right = tab.ClientSize.Width - pad;
             int leftLimit = right;
             if (plan.ListHost != null)
             {
@@ -852,17 +910,46 @@ public class frmCombine : Form
                     hp.Paint -= CardPaint;
                     hp.Paint += CardPaint;
                 }
+                // The tab lays this card out in 100% pixels. Remember that layout once so it
+                // can be scaled by _k (absolute values: re-applying never double-scales).
+                // Until its handle exists the card's client area is still the bordered one,
+                // so first add what the anchors would move once the border is gone, then pin
+                // the children to Top|Left so only this layout positions them.
+                if (plan.HostBase.IsEmpty)
+                {
+                    plan.HostBase = h.Size;
+                    int dw = h.Width - h.ClientSize.Width, dh = h.Height - h.ClientSize.Height;
+                    foreach (Control c in h.Controls)
+                    {
+                        if (c.Dock != DockStyle.None) continue;
+                        Rectangle b = c.Bounds;
+                        AnchorStyles a = c.Anchor;
+                        if ((a & AnchorStyles.Right) != 0) { if ((a & AnchorStyles.Left) != 0) b.Width += dw; else b.X += dw; }
+                        if ((a & AnchorStyles.Bottom) != 0) { if ((a & AnchorStyles.Top) != 0) b.Height += dh; else b.Y += dh; }
+                        plan.HostKids[c] = b;
+                        c.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                    }
+                }
                 h.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-                h.SetBounds(right - h.Width, PAD, h.Width, h.Height);
+                int hw = plan.HostBase.Width > 0 ? S(plan.HostBase.Width) : h.Width;
+                int hh = plan.HostBase.Height > 0 ? S(plan.HostBase.Height) : h.Height;
+                h.SetBounds(right - hw, pad, hw, hh);
+                foreach (KeyValuePair<Control, Rectangle> kv in plan.HostKids)
+                {
+                    if (kv.Key.IsDisposed || kv.Key.Parent != h) continue;
+                    Rectangle b = kv.Value;
+                    Rectangle nb = new Rectangle(S(b.X), S(b.Y), S(b.Width), S(b.Height));
+                    if (kv.Key.Bounds != nb) kv.Key.SetBounds(nb.X, nb.Y, nb.Width, nb.Height);
+                }
                 h.BringToFront();
                 h.Invalidate();
-                leftLimit = h.Left - 22;
+                leftLimit = h.Left - S(22);
             }
             else if (plan.ListCtl != null && plan.ListCtl.Parent == tab)
             {
-                leftLimit = plan.ListCtl.Left - 22;
+                leftLimit = plan.ListCtl.Left - S(22);
             }
-            if (leftLimit < PAD + 260) leftLimit = Math.Min(right, PAD + 260);
+            if (leftLimit < pad + S(260)) leftLimit = Math.Min(right, pad + S(260));
 
             // label column width
             int labelW = 0;
@@ -876,9 +963,10 @@ public class frmCombine : Form
                     break;
                 }
             }
-            int fieldX = labelW > 0 ? PAD + Math.Max(96, labelW + 14) : PAD;
+            int fieldX = labelW > 0 ? pad + Math.Max(S(96), labelW + S(14)) : pad;
+            int fieldH = S(FIELD_H), gapIn = S(INLINE_GAP);
 
-            int y = PAD;
+            int y = pad;
             foreach (List<Control> row in plan.Rows)
             {
                 List<Control> vis = new List<Control>();
@@ -888,19 +976,19 @@ public class frmCombine : Form
                 bool hasField = false;
                 foreach (Control c in vis) if (c is FieldBox) { hasField = true; break; }
 
-                int rowH = FIELD_H;
+                int rowH = fieldH;
                 if (!hasField)
                 {
-                    rowH = 22;
+                    rowH = S(22);
                     foreach (Control c in vis)
-                        rowH = Math.Max(rowH, c is Label ? 22 : c.PreferredSize.Height);
+                        rowH = Math.Max(rowH, c is Label ? S(22) : c.PreferredSize.Height);
                 }
 
                 int start = 0;
                 Label lead = vis[0] as Label;
                 if (lead != null)
                 {
-                    PlaceLabel(lead, PAD, y, fieldX - PAD - 6, rowH);
+                    PlaceLabel(lead, pad, y, fieldX - pad - S(6), rowH);
                     start = 1;
                 }
 
@@ -910,8 +998,8 @@ public class frmCombine : Form
                     if (vis[k] is FieldBox) fields++;
                     else fixedW += ItemW(vis[k]);
                 }
-                int avail = leftLimit - fieldX - fixedW - INLINE_GAP * Math.Max(0, n - 1);
-                int w = fields > 0 ? Math.Max(60, avail / fields) : 0;
+                int avail = leftLimit - fieldX - fixedW - gapIn * Math.Max(0, n - 1);
+                int w = fields > 0 ? Math.Max(S(60), avail / fields) : 0;
 
                 int x = fieldX;
                 for (int k = start; k < vis.Count; k++)
@@ -921,46 +1009,48 @@ public class frmCombine : Form
                     if (box != null)
                     {
                         // last field takes the rounding remainder so the right edges line up
-                        int bw = (k == vis.Count - 1 || IsLastField(vis, k)) ? Math.Max(60, leftLimit - x) : w;
-                        box.SetBounds(x, y, bw, FIELD_H);
+                        int bw = (k == vis.Count - 1 || IsLastField(vis, k)) ? Math.Max(S(60), leftLimit - x) : w;
+                        box.K = _k;
+                        box.SetBounds(x, y, bw, fieldH);
                         LayoutBox(box);
                         box.Invalidate();
-                        x += bw + INLINE_GAP;
+                        x += bw + gapIn;
                     }
                     else if (c is Label)
                     {
                         int lw = ItemW(c);
                         PlaceLabel((Label)c, x, y, lw, rowH);
-                        x += lw + INLINE_GAP;
+                        x += lw + gapIn;
                     }
                     else
                     {
                         int cw = ItemW(c);
-                        int ch = Math.Max(18, c.PreferredSize.Height);
+                        int ch = Math.Max(S(18), c.PreferredSize.Height);
                         c.SetBounds(x, y + (rowH - ch) / 2, cw, ch);
-                        x += cw + INLINE_GAP;
+                        x += cw + gapIn;
                     }
                     c.Anchor = AnchorStyles.Top | AnchorStyles.Left;
                     c.BringToFront();
                 }
 
-                y += rowH + ROW_GAP;
+                y += rowH + S(ROW_GAP);
             }
 
             if (plan.Save != null)
             {
                 Button s = plan.Save;
                 if (s.Parent != tab) { s.Parent.Controls.Remove(s); tab.Controls.Add(s); }
-                int sy = Math.Max(y + 8, tab.ClientSize.Height - PAD - SAVE_H);
+                int saveH = S(SAVE_H);
+                int sy = Math.Max(y + S(8), tab.ClientSize.Height - pad - saveH);
                 s.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-                s.SetBounds(PAD, sy, Math.Max(200, leftLimit - PAD), SAVE_H);
+                s.SetBounds(pad, sy, Math.Max(S(200), leftLimit - pad), saveH);
                 SetFont(s, "Segoe UI Semibold", 10.5f, FontStyle.Bold);
                 s.BringToFront();
-                y += 8 + SAVE_H;
+                y += S(8) + saveH;
             }
 
-            int need = y + PAD;
-            if (plan.ListHost != null) need = Math.Max(need, plan.ListHost.Bottom + PAD);
+            int need = y + pad;
+            if (plan.ListHost != null) need = Math.Max(need, plan.ListHost.Bottom + pad);
             plan.Needed = need;
         }
         finally
@@ -1004,8 +1094,8 @@ public class frmCombine : Form
         Control c = sender as Control;
         if (c == null || c.Width < 20 || c.Height < 20) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using (GraphicsPath p = RoundPath(new Rectangle(0, 0, c.Width - 1, c.Height - 1), 10))
-        using (Pen pen = new Pen(CLine, 1f))
+        using (GraphicsPath p = RoundPath(new Rectangle(0, 0, c.Width - 1, c.Height - 1), S(10)))
+        using (Pen pen = new Pen(CLine, 1f * _k))
             e.Graphics.DrawPath(pen, p);
     }
 
@@ -1103,11 +1193,13 @@ public class frmCombine : Form
         }
     }
 
-    private static void SetFont(Control c, string name, float size, FontStyle style)
+    // size is in points; the font is created in pixels for this popup's DPI factor
+    private void SetFont(Control c, string name, float size, FontStyle style)
     {
+        float px = size * 96f / 72f * _k;
         Font f = c.Font;
-        if (f != null && f.Name == name && Math.Abs(f.Size - size) < 0.01f && f.Style == style) return;
-        c.Font = new Font(name, size, style);
+        if (f != null && f.Name == name && f.Unit == GraphicsUnit.Pixel && Math.Abs(f.Size - px) < 0.01f && f.Style == style) return;
+        c.Font = new Font(name, px, style, GraphicsUnit.Pixel);
     }
 
     private void PillClick(object sender, EventArgs e)
@@ -1147,7 +1239,7 @@ public class frmCombine : Form
     private void ShapeForm()
     {
         if (Width < 40 || Height < 40) return;
-        using (GraphicsPath p = RoundPath(new Rectangle(0, 0, Width, Height), 16))
+        using (GraphicsPath p = RoundPath(new Rectangle(0, 0, Width, Height), S(16)))
             Region = new Region(p);
     }
 
@@ -1175,9 +1267,9 @@ public class frmCombine : Form
     {
         if (b == null) return;
         b.ButtonText = text;
-        b.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
-        b.IdleCornerRadius = 8;
-        b.ActiveCornerRadius = 8;
+        b.Font = PtFont("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+        b.IdleCornerRadius = S(8);
+        b.ActiveCornerRadius = S(8);
         b.IdleBorderThickness = 1;
         b.ActiveBorderThickness = 1;
         b.BackColor = Color.FromArgb(214, 232, 252);
@@ -1189,7 +1281,7 @@ public class frmCombine : Form
     {
         Panel p = sender as Panel;
         if (p == null) return;
-        using (Pen line = new Pen(CLine, 1f))
+        using (Pen line = new Pen(CLine, 1f * _k))
             e.Graphics.DrawLine(line, 0, p.Height - 1, p.Width, p.Height - 1);
     }
 
@@ -1270,10 +1362,12 @@ public class frmCombine : Form
         cb.ForeColor = CInk;
         SetFont(cb, "Segoe UI", 10f, FontStyle.Regular);
         if (cb.DrawMode != DrawMode.OwnerDrawFixed) cb.DrawMode = DrawMode.OwnerDrawFixed;
-        if (cb.ItemHeight != 22) cb.ItemHeight = 22;
+        // item height follows the (scaled) font so the text is never cut at high DPI
+        int ih = Math.Max(S(22), cb.Font.Height + S(4));
+        if (cb.ItemHeight != ih) cb.ItemHeight = ih;
         cb.MaxDropDownItems = 20;
         cb.IntegralHeight = false;
-        cb.DropDownHeight = 340;
+        cb.DropDownHeight = S(340);
         cb.DrawItem += ComboDraw;
     }
 
@@ -1315,7 +1409,7 @@ public class frmCombine : Form
             string cue;
             if (_comboCues.TryGetValue(cb, out cue) && !string.IsNullOrEmpty(cue))
                 TextRenderer.DrawText(e.Graphics, cue, cb.Font,
-                    new Rectangle(r.X + 6, r.Y, r.Width - 10, r.Height), CCue,
+                    new Rectangle(r.X + S(6), r.Y, r.Width - S(10), r.Height), CCue,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
             return;
         }
@@ -1328,10 +1422,10 @@ public class frmCombine : Form
 
         if (sel)
             using (SolidBrush bar = new SolidBrush(COrange))
-                e.Graphics.FillRectangle(bar, r.X, r.Y, 3, r.Height);
+                e.Graphics.FillRectangle(bar, r.X, r.Y, S(3), r.Height);
 
         TextRenderer.DrawText(e.Graphics, cb.GetItemText(cb.Items[e.Index]), cb.Font,
-            new Rectangle(r.X + (closed ? 6 : 10), r.Y, r.Width - 14, r.Height), CInk,
+            new Rectangle(r.X + (closed ? S(6) : S(10)), r.Y, r.Width - S(14), r.Height), CInk,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
     }
 
@@ -1354,14 +1448,14 @@ public class frmCombine : Form
         b.Cursor = Cursors.Hand;
         b.FlatAppearance.MouseOverBackColor = Lighten(bg, 0.16f);
         b.FlatAppearance.MouseDownBackColor = Darken(bg, 0.16f);
-        RoundControl(b, 7);
+        RoundControl(b, S(7));
         b.Resize -= ButtonRound;
         b.Resize += ButtonRound;
     }
 
     private void ButtonRound(object sender, EventArgs e)
     {
-        RoundControl(sender as Control, 7);
+        RoundControl(sender as Control, S(7));
     }
 
     private void StyleGrid(DataGridView d)
@@ -1390,7 +1484,7 @@ public class frmCombine : Form
             e.Graphics.FillRectangle(bg, r);
 
         using (SolidBrush orange = new SolidBrush(COrange))
-            e.Graphics.FillRectangle(orange, 0, r.Height - 3, r.Width, 3);
+            e.Graphics.FillRectangle(orange, 0, r.Height - S(3), r.Width, S(3));
     }
 
     private void ByteNovaBodyPanelPaint(object sender, PaintEventArgs e)
@@ -1401,10 +1495,10 @@ public class frmCombine : Form
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         Rectangle r = new Rectangle(0, 0, c.ClientSize.Width - 1, c.ClientSize.Height - 1);
 
-        using (GraphicsPath path = RoundPath(r, 12))
+        using (GraphicsPath path = RoundPath(r, S(12)))
         {
             using (SolidBrush bg = new SolidBrush(Color.White)) e.Graphics.FillPath(bg, path);
-            using (Pen p = new Pen(CLine, 1f)) e.Graphics.DrawPath(p, path);
+            using (Pen p = new Pen(CLine, 1f * _k)) e.Graphics.DrawPath(p, path);
         }
     }
 

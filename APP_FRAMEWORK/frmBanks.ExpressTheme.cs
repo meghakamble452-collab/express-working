@@ -25,10 +25,28 @@ namespace APP_FRAMEWORK
         private Panel _bkHead;
         private bool _bkDone;
 
+        // DPI: system-DPI aware app, so the theme's own pixel sizes follow ONE factor
+        // (system DPI / 96, never below 1). Fonts are in points and already follow the DPI.
+        private float _bkK = 1f;
+
+        private static float BkDpiK()
+        {
+            float dpi = 96f;
+            try { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX; }
+            catch { dpi = 96f; }
+            return Math.Max(1f, dpi / 96f);
+        }
+
+        private int BkS(float v)
+        {
+            return (int)Math.Round(v * _bkK);
+        }
+
         private void ApplyBankTheme()
         {
             if (_bkDone) return;
             _bkDone = true;
+            _bkK = BkDpiK();
 
             SuspendLayout();
             try
@@ -39,14 +57,17 @@ namespace APP_FRAMEWORK
                 StartPosition = FormStartPosition.CenterParent;
                 Font = new Font("Segoe UI", 9f);
 
-                foreach (Control c in Controls)
-                    if (c.Top < 130) c.Top += 44;
+                int headH = BkS(42);
+                int shift = headH + 2;           // 44 at 100%
 
-                ClientSize = new Size(ClientSize.Width, ClientSize.Height + 44);
+                foreach (Control c in Controls)
+                    if (c.Top < 130) c.Top += shift;
+
+                ClientSize = new Size(ClientSize.Width, ClientSize.Height + shift);
 
                 _bkHead = new Panel();
                 _bkHead.BackColor = BKhead;
-                _bkHead.Bounds = new Rectangle(0, 0, ClientSize.Width, 42);
+                _bkHead.Bounds = new Rectangle(0, 0, ClientSize.Width, headH);
                 _bkHead.Paint += BkHeadPaint;
                 _bkHead.MouseDown += BkHeadDown;
                 Controls.Add(_bkHead);
@@ -57,8 +78,8 @@ namespace APP_FRAMEWORK
                 x.FlatStyle = FlatStyle.Flat;
                 x.FlatAppearance.BorderSize = 0;
                 x.BackColor = Color.FromArgb(220, 38, 38);
-                x.Size = new Size(34, 26);
-                x.Location = new Point(ClientSize.Width - 44, 8);
+                x.Size = new Size(BkS(34), BkS(26));
+                x.Location = new Point(ClientSize.Width - BkS(44), BkS(8));
                 x.Cursor = Cursors.Hand;
                 x.Paint += BkXPaint;
                 x.Click += delegate { Close(); };
@@ -91,11 +112,11 @@ namespace APP_FRAMEWORK
                 e.Graphics.FillRectangle(b, r);
 
             using (SolidBrush lime = new SolidBrush(Color.FromArgb(198, 244, 50)))
-                e.Graphics.FillRectangle(lime, 0, _bkHead.Height - 2, _bkHead.Width, 2);
+                e.Graphics.FillRectangle(lime, 0, _bkHead.Height - BkS(2), _bkHead.Width, BkS(2));
 
             using (SolidBrush ink = new SolidBrush(Color.White))
             using (Font f = new Font("Segoe UI Semibold", 11f))
-                e.Graphics.DrawString("PAYMENT DETAILS   •   BUILD " + Program.appversion, f, ink, 16f, 12f);
+                e.Graphics.DrawString("PAYMENT DETAILS   •   BUILD " + Program.appversion, f, ink, 16f * _bkK, 12f * _bkK);
         }
 
         private void BkXPaint(object sender, PaintEventArgs e)
@@ -103,12 +124,13 @@ namespace APP_FRAMEWORK
             Control c = sender as Control;
             if (c == null) return;
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using (Pen p = new Pen(Color.White, 2f))
+            using (Pen p = new Pen(Color.White, 2f * _bkK))
             {
                 p.StartCap = LineCap.Round;
                 p.EndCap = LineCap.Round;
-                e.Graphics.DrawLine(p, 11, 8, c.Width - 11, c.Height - 8);
-                e.Graphics.DrawLine(p, c.Width - 11, 8, 11, c.Height - 8);
+                int ix = BkS(11), iy = BkS(8);
+                e.Graphics.DrawLine(p, ix, iy, c.Width - ix, c.Height - iy);
+                e.Graphics.DrawLine(p, c.Width - ix, iy, ix, c.Height - iy);
             }
         }
 
@@ -135,8 +157,8 @@ namespace APP_FRAMEWORK
                     cb.ForeColor = BKink;
                     cb.Font = new Font("Segoe UI", 9.5f);
                     cb.DrawMode = DrawMode.OwnerDrawFixed;
-                    cb.ItemHeight = 24;
-                    cb.DropDownHeight = 220;
+                    cb.ItemHeight = Math.Max(BkS(24), cb.Font.Height + BkS(6));
+                    cb.DropDownHeight = BkS(220);
                     cb.DrawItem += BkComboDraw;
                 }
 
@@ -186,11 +208,11 @@ namespace APP_FRAMEWORK
 
             if (sel)
                 using (SolidBrush bar = new SolidBrush(BKorange))
-                    e.Graphics.FillRectangle(bar, r.X, r.Y, 3, r.Height);
+                    e.Graphics.FillRectangle(bar, r.X, r.Y, BkS(3), r.Height);
 
             string txt = Convert.ToString(cb.Items[e.Index]);
             TextRenderer.DrawText(e.Graphics, txt, cb.Font,
-                new Rectangle(r.X + 8, r.Y, r.Width - 12, r.Height), BKink,
+                new Rectangle(r.X + BkS(8), r.Y, r.Width - BkS(12), r.Height), BKink,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
         }
 
@@ -247,16 +269,16 @@ namespace APP_FRAMEWORK
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle r = new Rectangle(0, 0, c.Width - 1, c.Height - 1);
 
-            using (GraphicsPath path = BkRound(r, 10))
+            using (GraphicsPath path = BkRound(r, BkS(10)))
             {
                 using (SolidBrush b = new SolidBrush(BKcard)) e.Graphics.FillPath(b, path);
-                using (Pen pen = new Pen(BKline, 1f)) e.Graphics.DrawPath(pen, path);
+                using (Pen pen = new Pen(BKline, 1f * _bkK)) e.Graphics.DrawPath(pen, path);
             }
         }
 
         private void BkRegion()
         {
-            using (GraphicsPath p = BkRound(new Rectangle(0, 0, Width, Height), 12))
+            using (GraphicsPath p = BkRound(new Rectangle(0, 0, Width, Height), BkS(12)))
                 Region = new Region(p);
         }
 

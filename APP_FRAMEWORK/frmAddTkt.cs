@@ -4452,6 +4452,43 @@ internal class frmAddTkt : Form
     private const int NV_W = 960;     // form width
     private const int NV_FH = 30;     // field height (journey / contact / payment)
     private const int NV_RH = 28;     // field height (passenger grid)
+    private const int NV_H = 710;     // full popup height with all four cards (only used to fit big scalings)
+
+    // ---- DPI scaling ----
+    // The app is DPI-aware, so Windows does not stretch this popup. Every pixel number in this layer
+    // is the 100% design and goes through Nv(). nvK = DeviceDpi / 96 (the factor the designer layout
+    // was auto-scaled by), reduced only when the scaled popup would not fit the screen's working area;
+    // fonts are in points (Windows already sizes them for the DPI) and shrink by nvFontK only then.
+    private float nvK = 1f;
+    private float nvFontK = 1f;
+
+    private int Nv(int v) { return (int)Math.Round(v * nvK); }
+    private float NvF(float v) { return v * nvK; }
+    private Font NvFont(string family, float points, FontStyle style)
+    {
+        return new Font(family, points * nvFontK, style);
+    }
+
+    private void NovaComputeScale()
+    {
+        float dpiK = DeviceDpi / 96f;   // system DPI (the app is system-DPI-aware)
+        if (dpiK <= 0f || float.IsNaN(dpiK)) dpiK = 1f;
+        Rectangle wa = Screen.FromControl(this).WorkingArea;
+        float room = 32f * dpiK;   // the close sticker sits half outside the top-right corner
+        float fit = Math.Min((wa.Width - room) / NV_W, (wa.Height - room) / NV_H);
+        nvK = Math.Max(Math.Min(1f, dpiK), Math.Min(dpiK, fit));
+        nvFontK = nvK / dpiK;
+        if (nvFontK > 0.999f) nvFontK = 1f;
+    }
+
+    // still hidden here (called from OnLoad, before the first paint), so this never shows as a jump
+    private void NovaKeepOnScreen()
+    {
+        Rectangle wa = Screen.FromControl(this).WorkingArea;
+        int x = Math.Max(wa.Left, Math.Min(Left, wa.Right - Width));
+        int y = Math.Max(wa.Top, Math.Min(Top, wa.Bottom - Height));
+        if (x != Left || y != Top) Location = new Point(x, y);
+    }
 
     private static readonly Color NV_Page = Color.FromArgb(233, 241, 252);
     private static readonly Color NV_Card = Color.White;
@@ -4560,13 +4597,14 @@ internal class frmAddTkt : Form
         SuspendLayout();
         try
         {
+            NovaComputeScale();
             BackColor = NV_Page;
             ForeColor = NV_Text;
             FormBorderStyle = FormBorderStyle.None;
             DoubleBuffered = true;
             StartPosition = FormStartPosition.CenterScreen;
-            Font = new Font("Segoe UI", 9F, FontStyle.Regular);
-            if (bunifuElipse_0 != null) bunifuElipse_0.ElipseRadius = 14;
+            Font = NvFont("Segoe UI", 9F, FontStyle.Regular);
+            if (bunifuElipse_0 != null) bunifuElipse_0.ElipseRadius = Nv(14);
 
             // ---- header ----
             pnlHeader.Dock = DockStyle.None;
@@ -4576,7 +4614,7 @@ internal class frmAddTkt : Form
 
             label50.Text = "NEW TICKET";
             label50.AutoSize = false;
-            label50.Font = new Font("Segoe UI Semibold", 11.5F, FontStyle.Bold);
+            label50.Font = NvFont("Segoe UI Semibold", 11.5F, FontStyle.Bold);
             label50.ForeColor = Color.White;
             label50.BackColor = Color.Transparent;
             label50.TextAlign = ContentAlignment.MiddleLeft;
@@ -4636,7 +4674,7 @@ internal class frmAddTkt : Form
             NovaField(txtTo, "To station", "to");
             NovaSetupDate();
             NovaField(txtBrd, "Boarding point", "pin");
-            novaPadR[txtBrd] = 30;
+            novaPadR[txtBrd] = Nv(30);
             NovaField(txtTrainNo, "Train number", "train");
             NovaField(cboType, "Train type", null);
             NovaField(cboClass, "Select class", null);
@@ -4711,9 +4749,9 @@ internal class frmAddTkt : Form
             lblAvailability.ActiveLinkColor = NV_Orange;
             lblAvailability.VisitedLinkColor = NV_BtnBlue;
             lblAvailability.LinkBehavior = LinkBehavior.HoverUnderline;
-            lblAvailability.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
+            lblAvailability.Font = NvFont("Segoe UI Semibold", 9F, FontStyle.Bold);
             lblAvailability.TextAlign = ContentAlignment.MiddleLeft;
-            lblAvailability.Padding = new Padding(22, 0, 0, 0);
+            lblAvailability.Padding = new Padding(Nv(22), 0, 0, 0);
             lblAvailability.Paint -= NovaAvailPaint;
             lblAvailability.Paint += NovaAvailPaint;
 
@@ -4733,6 +4771,9 @@ internal class frmAddTkt : Form
         base.OnLoad(e);   // runs frmAddTkt_Load, which moves grpPay - re-apply our layout after it
         if (Text == "Check Fare") label50.Text = "CHECK FARE";
         NovaLayout();
+        // the size is final only now (Windows placed the window with an earlier size): centre it again
+        if (StartPosition == FormStartPosition.CenterScreen) CenterToScreen();
+        NovaKeepOnScreen();
     }
 
     protected override void OnShown(EventArgs e)
@@ -4753,7 +4794,7 @@ internal class frmAddTkt : Form
             {
                 lbl.BackColor = Color.Transparent;
                 lbl.ForeColor = NV_Label;
-                lbl.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Regular);
+                lbl.Font = NvFont("Segoe UI Semibold", 9F, FontStyle.Regular);
                 lbl.UseMnemonic = false;
             }
 
@@ -4765,12 +4806,12 @@ internal class frmAddTkt : Form
         {
             h.Text = NovaCaption(h.Text).ToUpperInvariant();
             h.ForeColor = NV_Head;
-            h.Font = new Font("Segoe UI Semibold", 7.75F, FontStyle.Bold);
+            h.Font = NvFont("Segoe UI Semibold", 7.75F, FontStyle.Bold);
         }
 
         // value label (fare)
         BA0AA.ForeColor = Color.FromArgb(176, 92, 6);
-        BA0AA.Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold);
+        BA0AA.Font = NvFont("Segoe UI Semibold", 9.5F, FontStyle.Bold);
         BA0AA.TextAlign = ContentAlignment.MiddleCenter;
     }
 
@@ -4791,7 +4832,7 @@ internal class frmAddTkt : Form
         if (tb != null)
         {
             tb.BorderStyle = BorderStyle.None;
-            tb.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+            tb.Font = NvFont("Segoe UI", 9.5F, FontStyle.Regular);
             tb.ForeColor = NV_Text;
             NovaSyncFieldColors(tb);
 
@@ -4835,7 +4876,7 @@ internal class frmAddTkt : Form
             cb.FlatStyle = FlatStyle.Flat;
             // Variable = list rows get their own (taller) height, the closed box keeps ItemHeight
             cb.DrawMode = DrawMode.OwnerDrawVariable;
-            cb.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+            cb.Font = NvFont("Segoe UI", 9.5F, FontStyle.Regular);
             cb.ForeColor = NV_Text;
             cb.BackColor = NV_Card;
             cb.IntegralHeight = false;
@@ -4846,7 +4887,7 @@ internal class frmAddTkt : Form
             cb.DrawItem += NovaComboDraw;
             cb.DropDown += delegate
             {
-                cb.DropDownHeight = Math.Max(NV_LIST_ROW + 4, Math.Min(Math.Max(1, cb.Items.Count), 10) * NV_LIST_ROW + 4);
+                cb.DropDownHeight = Math.Max(Nv(NV_LIST_ROW) + Nv(4), Math.Min(Math.Max(1, cb.Items.Count), 10) * Nv(NV_LIST_ROW) + Nv(4));
                 novaFocusField = cb;
                 NovaInvalidateBox(cb);
             };
@@ -4856,8 +4897,8 @@ internal class frmAddTkt : Form
         DateTimePicker dp = f as DateTimePicker;
         if (dp != null)
         {
-            dp.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
-            dp.CalendarFont = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+            dp.Font = NvFont("Segoe UI", 9.5F, FontStyle.Regular);
+            dp.CalendarFont = NvFont("Segoe UI", 9.5F, FontStyle.Regular);
             dp.CalendarMonthBackground = NV_Card;
             dp.CalendarForeColor = NV_Text;
             dp.CalendarTitleBackColor = NV_Blue;
@@ -4876,7 +4917,7 @@ internal class frmAddTkt : Form
     {
         Rectangle r;
         if (f == null || f.Parent == null || !novaBox.TryGetValue(f, out r)) return;
-        r.Inflate(4, 4);
+        r.Inflate(Nv(4), Nv(4));
         f.Parent.Invalidate(r);
     }
 
@@ -4897,7 +4938,7 @@ internal class frmAddTkt : Form
     private void NovaPlace(Control f, int x, int y, int w, int h)
     {
         if (f == null) return;
-        Rectangle box = new Rectangle(x, y, Math.Max(24, w), h);
+        Rectangle box = new Rectangle(x, y, Math.Max(Nv(24), w), h);
         novaBox[f] = box;
         f.Anchor = AnchorStyles.Top | AnchorStyles.Left;
 
@@ -4907,22 +4948,22 @@ internal class frmAddTkt : Form
 
         if (tb != null)
         {
-            int padL = novaIcon.ContainsKey(f) ? 32 : 9;
+            int padL = novaIcon.ContainsKey(f) ? Nv(32) : Nv(9);
             int padR;
-            if (!novaPadR.TryGetValue(f, out padR)) padR = 8;
+            if (!novaPadR.TryGetValue(f, out padR)) padR = Nv(8);
             int th = tb.Height;
-            tb.SetBounds(box.X + padL, box.Y + (box.Height - th) / 2, Math.Max(12, box.Width - padL - padR), th);
+            tb.SetBounds(box.X + padL, box.Y + (box.Height - th) / 2, Math.Max(Nv(12), box.Width - padL - padR), th);
             NovaCueSync(tb);
         }
         else if (cb != null)
         {
-            int ih = h >= NV_FH ? 20 : 18;
+            int ih = h >= Nv(NV_FH) ? Nv(20) : Nv(18);
             if (cb.ItemHeight != ih) cb.ItemHeight = ih;
 
             // visible part = box minus 2px border; the native border + arrow button
             // are cut off with a Region, our own chevron is drawn in NovaComboDraw
             int vw = box.Width - 4;
-            int btn = SystemInformation.VerticalScrollBarWidth + 6;
+            int btn = SystemInformation.VerticalScrollBarWidth + Nv(6);
             cb.SetBounds(box.X + 1, box.Y + (box.Height - cb.Height) / 2, vw + 2 + btn, cb.Height);
             novaComboVis[cb] = vw;
             cb.Region = new Region(new Rectangle(1, 1, vw, Math.Max(4, cb.Height - 2)));
@@ -4930,8 +4971,8 @@ internal class frmAddTkt : Form
             int need = vw + 2 + btn;
             using (Graphics g = cb.CreateGraphics())
                 foreach (object it in cb.Items)
-                    need = Math.Max(need, TextRenderer.MeasureText(g, cb.GetItemText(it), cb.Font).Width + 30);
-            cb.DropDownWidth = Math.Min(420, need);
+                    need = Math.Max(need, TextRenderer.MeasureText(g, cb.GetItemText(it), cb.Font).Width + Nv(30));
+            cb.DropDownWidth = Math.Min(Nv(420), need);
         }
         else if (dp != null)
         {
@@ -4955,7 +4996,7 @@ internal class frmAddTkt : Form
         b.BackColor = NV_Card;
         b.UseVisualStyleBackColor = false;
         b.Cursor = Cursors.Hand;
-        b.Font = new Font("Segoe UI Semibold", kind == "primary" ? 11F : 9F, FontStyle.Bold);
+        b.Font = NvFont("Segoe UI Semibold", kind == "primary" ? 11F : 9F, FontStyle.Bold);
         b.Paint -= NovaBtnPaint;
         b.Paint += NovaBtnPaint;
         b.MouseEnter += delegate { novaHot.Add(b); b.Invalidate(); };
@@ -4973,7 +5014,7 @@ internal class frmAddTkt : Form
         r.Appearance = Appearance.Normal;
         r.FlatStyle = FlatStyle.Flat;
         r.BackColor = NV_Card;
-        r.Font = new Font("Segoe UI Semibold", 8.75F, FontStyle.Bold);
+        r.Font = NvFont("Segoe UI Semibold", 8.75F, FontStyle.Bold);
         r.Cursor = Cursors.Hand;
         r.Paint -= NovaRadioPaint;
         r.Paint += NovaRadioPaint;
@@ -4988,7 +5029,7 @@ internal class frmAddTkt : Form
         c.FlatStyle = FlatStyle.Flat;
         c.BackColor = NV_Card;
         c.ForeColor = NV_Text;
-        c.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+        c.Font = NvFont("Segoe UI", 9F, FontStyle.Regular);
         c.Cursor = Cursors.Hand;
         c.Paint -= NovaCheckPaint;
         c.Paint += NovaCheckPaint;
@@ -5004,7 +5045,7 @@ internal class frmAddTkt : Form
     {
         if (card == null || !Want(card)) return y;
         card.SetBounds(x, y, w, h);
-        return y + h + 6;
+        return y + h + Nv(6);
     }
 
     private void NovaLayout()
@@ -5014,25 +5055,25 @@ internal class frmAddTkt : Form
         SuspendLayout();
         try
         {
-            int W = NV_W;
-            int m = 16;
+            int W = Nv(NV_W);
+            int m = Nv(16);
             int cw = W - m * 2;
 
-            pnlHeader.SetBounds(0, 0, W, 46);
-            label50.SetBounds(46, 0, 420, 43);
-            btnClose.SetBounds(W - CB_BOX, CB_TOP, CB_BOX, CB_BOX);   // round badge patched on the top-right corner
+            pnlHeader.SetBounds(0, 0, W, Nv(46));
+            label50.SetBounds(Nv(46), 0, Nv(420), Nv(43));
+            btnClose.SetBounds(W - Nv(CB_BOX), Nv(CB_TOP), Nv(CB_BOX), Nv(CB_BOX));   // round badge patched on the top-right corner
             btnClose.BringToFront();
 
-            int y = 54;
+            int y = Nv(54);
             y = NovaCard(Panel1, m, y, cw, NovaLayoutJourney(cw));
             y = NovaCard(CGAA0, m, y, cw, NovaLayoutPassengers(cw));
             y = NovaCard(panel4, m, y, cw, NovaLayoutContact(cw));
             y = NovaCard(grpPay, m, y, cw, NovaLayoutPayment(cw));
 
-            int need = y - 6 + 12;
+            int need = y - Nv(6) + Nv(12);
 
             // never taller than the screen: scroll instead of overflowing
-            int maxH = Screen.FromControl(this).WorkingArea.Height - 8;
+            int maxH = Screen.FromControl(this).WorkingArea.Height - Nv(8);
             bool scroll = need > maxH;
             if (AutoScroll != scroll) AutoScroll = scroll;
             int h = scroll ? maxH : need;
@@ -5048,72 +5089,85 @@ internal class frmAddTkt : Form
 
     private int NovaLayoutJourney(int cw)
     {
-        int R = cw - 16;
-        int c1 = 16, c2 = 320, c3 = 606, L = 76, FH = NV_FH;
-        int r1 = 40, r2 = 76, r3 = 112;
+        int R = cw - Nv(16);
+        int c1 = Nv(16), c2 = Nv(320), c3 = Nv(606), L = Nv(76), FH = Nv(NV_FH);
+        int r1 = Nv(40), r2 = Nv(76), r3 = Nv(112);
 
         // row 1 : From [swap] To | Date | Find
+        int fromW = Nv(172);
         NovaLbl(C6AA0, c1, r1, L, FH);
-        NovaPlace(txtFrom, c1 + L, r1, 172, FH);
-        btnArrow.SetBounds(c1 + L + 172 + 8, r1, 32, FH);
+        NovaPlace(txtFrom, c1 + L, r1, fromW, FH);
+        btnArrow.SetBounds(c1 + L + fromW + Nv(8), r1, Nv(32), FH);
         NovaLbl(label5, c2, r1, L, FH);
-        NovaPlace(txtTo, c2 + L, r1, 190, FH);
-        NovaLbl(label4, c3, r1, 40, FH);
-        if (novaDate != null) novaDate.SetBounds(c3 + 40, r1, 176, FH);
+        NovaPlace(txtTo, c2 + L, r1, Nv(190), FH);
+        NovaLbl(label4, c3, r1, Nv(40), FH);
+        int dateX = c3 + Nv(40), dateW = Nv(176);
+        if (novaDate != null) novaDate.SetBounds(dateX, r1, dateW, FH);
         // Find gets ~80px so icon + text have breathing room on both sides
-        btnFindTrain.SetBounds(c3 + 40 + 176 + 10, r1, R - (c3 + 40 + 176 + 10), FH);
+        int findX = dateX + dateW + Nv(10);
+        btnFindTrain.SetBounds(findX, r1, R - findX, FH);
 
         // row 2 : Bdg Pt | Train No | Train Type
+        int brdW = Nv(212);
         NovaLbl(label9, c1, r2, L, FH);
-        NovaPlace(txtBrd, c1 + L, r2, 212, FH);
-        picBrd.SetBounds(c1 + L + 212 - 28, r2 + (FH - 22) / 2, 22, 22);
+        NovaPlace(txtBrd, c1 + L, r2, brdW, FH);
+        picBrd.SetBounds(c1 + L + brdW - Nv(28), r2 + (FH - Nv(22)) / 2, Nv(22), Nv(22));
         picBrd.BringToFront();
-        NovaPlace(cboBdlist, c1 + L, r2, 212, FH);
+        NovaPlace(cboBdlist, c1 + L, r2, brdW, FH);
         cboBdlist.BringToFront();
         NovaLbl(label10, c2, r2, L, FH);
-        NovaPlace(txtTrainNo, c2 + L, r2, 190, FH);
-        NovaLbl(label39, c3, r2, 84, FH);
-        NovaPlace(cboType, c3 + 84, r2, R - (c3 + 84), FH);
+        NovaPlace(txtTrainNo, c2 + L, r2, Nv(190), FH);
+        int typeL = Nv(84);
+        NovaLbl(label39, c3, r2, typeL, FH);
+        NovaPlace(cboType, c3 + typeL, r2, R - (c3 + typeL), FH);
 
         // row 3 : Class | Quota pills | Availability
         NovaLbl(B6AAA, c1, r3, L, FH);
-        NovaPlace(cboClass, c1 + L, r3, 212, FH);
+        NovaPlace(cboClass, c1 + L, r3, brdW, FH);
 
-        panel11.SetBounds(c2, r3, 444, FH);
-        NovaLbl(label6, 0, 0, 52, FH);
-        int px = 54;
-        int[] pw = { 80, 70, 70, 132 };
+        int quotaW = Nv(444);
+        panel11.SetBounds(c2, r3, quotaW, FH);
+        NovaLbl(label6, 0, 0, Nv(52), FH);
+        int px = Nv(54);
+        int[] pw = { Nv(80), Nv(70), Nv(70), Nv(132) };
         RadioButton[] rbs = { rdGeneral, rdLadies, rdTatkal, rdPtTatkal };
         for (int i = 0; i < rbs.Length; i++)
         {
-            rbs[i].SetBounds(px, 2, pw[i], FH - 4);
-            px += pw[i] + 6;
+            rbs[i].SetBounds(px, Nv(2), pw[i], FH - Nv(4));
+            px += pw[i] + Nv(6);
         }
 
-        int ax = c2 + 444 + 12;
+        int ax = c2 + quotaW + Nv(12);
         lblAvailability.SetBounds(ax, r3, R - ax, FH);
 
-        return r3 + FH + 14;
+        return r3 + FH + Nv(14);
     }
 
     private int NovaLayoutPassengers(int cw)
     {
         // column widths: SNo, Name, Age, Sex, Berth, Food, Nationality, Passport, Child, Senior, Bed
-        int[] w = { 24, 150, 58, 84, 104, 80, 108, 100, 40, 44, 36 };
+        int[] w100 = { 24, 150, 58, 84, 104, 80, 108, 100, 40, 44, 36 };
         int gap = 6;
-        int[] x = new int[w.Length];
+        // column edges are worked out at 100% and scaled once, so the grid stays aligned at any DPI
+        int[] x = new int[w100.Length];
+        int[] w = new int[w100.Length];
         int cx = 16;
-        for (int i = 0; i < w.Length; i++) { x[i] = cx; cx += w[i] + gap; }
+        for (int i = 0; i < w100.Length; i++)
+        {
+            x[i] = Nv(cx);
+            w[i] = Nv(cx + w100[i]) - x[i];
+            cx += w100[i] + gap;
+        }
 
-        int hy = 37, hh = 22;
+        int hy = Nv(37), hh = Nv(22);
         Label[] heads = { label7, label15, label14, label13, B7AAA, label40, label3, label41, label33, C7AA0, label36 };
         for (int i = 0; i < heads.Length; i++)
         {
             bool centre = i == 0 || i >= 8;
             heads[i].AutoSize = false;
             heads[i].TextAlign = centre ? ContentAlignment.MiddleCenter : ContentAlignment.MiddleLeft;
-            int lx = centre ? x[i] - 6 : x[i] + 8;
-            int lw = centre ? w[i] + 12 : w[i] - 8;
+            int lx = centre ? x[i] - Nv(6) : x[i] + Nv(8);
+            int lw = centre ? w[i] + Nv(12) : w[i] - Nv(8);
             heads[i].SetBounds(lx, hy, lw, hh);
         }
 
@@ -5129,12 +5183,13 @@ internal class frmAddTkt : Form
         CheckBox[] sr = { chk1, chk2, chk3, chk4, chk5, chk6 };
         CheckBox[] bd = { chkBd1, chkBd2, chkBd3, chkBd4, chkBd5, chkBd6 };
 
-        int RH = NV_RH, step = 32, y0 = 64;
+        int RH = Nv(NV_RH), step = 32, y0 = 64;
+        int badge = Nv(22), box = Nv(20);
         for (int i = 0; i < 6; i++)
         {
-            int ry = y0 + i * step;
+            int ry = Nv(y0 + i * step);
             sn[i].AutoSize = false;
-            sn[i].SetBounds(x[0], ry + (RH - 22) / 2, 22, 22);
+            sn[i].SetBounds(x[0], ry + (RH - badge) / 2, badge, badge);
             NovaPlace(nm[i], x[1], ry, w[1], RH);
             NovaPlace(ag[i], x[2], ry, w[2], RH);
             NovaPlace(sx[i], x[3], ry, w[3], RH);
@@ -5142,41 +5197,42 @@ internal class frmAddTkt : Form
             NovaPlace(fd[i], x[5], ry, w[5], RH);
             NovaPlace(id[i], x[6], ry, w[6], RH);
             NovaPlace(idt[i], x[7], ry, w[7], RH);
-            ch[i].SetBounds(x[8] + (w[8] - 20) / 2, ry + (RH - 20) / 2, 20, 20);
-            sr[i].SetBounds(x[9] + (w[9] - 20) / 2, ry + (RH - 20) / 2, 20, 20);
-            bd[i].SetBounds(x[10] + (w[10] - 20) / 2, ry + (RH - 20) / 2, 20, 20);
+            ch[i].SetBounds(x[8] + (w[8] - box) / 2, ry + (RH - box) / 2, box, box);
+            sr[i].SetBounds(x[9] + (w[9] - box) / 2, ry + (RH - box) / 2, box, box);
+            bd[i].SetBounds(x[10] + (w[10] - box) / 2, ry + (RH - box) / 2, box, box);
         }
 
-        return y0 + 5 * step + RH + 12;
+        return Nv(y0 + 5 * step) + RH + Nv(12);
     }
 
     private int NovaLayoutContact(int cw)
     {
-        int R = cw - 16, FH = NV_FH, y = 10;
+        int R = cw - Nv(16), FH = Nv(NV_FH), y = Nv(10);
 
-        NovaLbl(label27, 16, y, 86, FH);
-        NovaPlace(txtMobNo, 104, y, 196, FH);
-        NovaLbl(CA0A0, 320, y, 42, FH);
+        NovaLbl(label27, Nv(16), y, Nv(86), FH);
+        NovaPlace(txtMobNo, Nv(104), y, Nv(196), FH);
+        NovaLbl(CA0A0, Nv(320), y, Nv(42), FH);
         BA0AA.AutoSize = false;
-        BA0AA.SetBounds(368, y + 4, 150, FH - 8);
+        BA0AA.SetBounds(Nv(368), y + Nv(4), Nv(150), FH - Nv(8));
 
-        panel5.SetBounds(534, y, 210, FH);
-        NovaLbl(label37, 0, 0, 72, FH);
-        NovaPlace(textBox1, 74, 2, 64, FH - 4);
-        NovaPlace(comboBox1, 142, 2, 64, FH - 4);
+        panel5.SetBounds(Nv(534), y, Nv(210), FH);
+        NovaLbl(label37, 0, 0, Nv(72), FH);
+        NovaPlace(textBox1, Nv(74), Nv(2), Nv(64), FH - Nv(4));
+        NovaPlace(comboBox1, Nv(142), Nv(2), Nv(64), FH - Nv(4));
 
-        button2.SetBounds(R - 150, y, 150, FH);
-        CDAA0.SetBounds(R - 150, y, 10, 10);
+        int fareW = Nv(150);
+        button2.SetBounds(R - fareW, y, fareW, FH);
+        CDAA0.SetBounds(R - fareW, y, Nv(10), Nv(10));
 
-        return y + FH + 10;
+        return y + FH + Nv(10);
     }
 
     private int NovaLayoutPayment(int cw)
     {
-        int R = cw - 16, FH = NV_FH;
-        int c1 = 16, c2 = 330, L = 92;
-        int r1 = 40, r2 = 76, r3 = 112;
-        int f1 = 214, f2 = 214;
+        int R = cw - Nv(16), FH = Nv(NV_FH);
+        int c1 = Nv(16), c2 = Nv(330), L = Nv(92);
+        int r1 = Nv(40), r2 = Nv(76), r3 = Nv(112);
+        int f1 = Nv(214), f2 = Nv(214);
 
         NovaLbl(C20A0, c1, r1, L, FH);
         NovaPlace(cboSlotId, c1 + L, r1, f1, FH);
@@ -5188,21 +5244,23 @@ internal class frmAddTkt : Form
         NovaLbl(label32, c2, r2, L, FH);
         NovaPlace(cboGateway_Alt, c2 + L, r2, f2, FH);
 
-        int bx = c2 + L + f2 + 22;
-        btnOk.SetBounds(bx, r1, R - bx, FH * 2 + 6);
+        int bx = c2 + L + f2 + Nv(22);
+        btnOk.SetBounds(bx, r1, R - bx, r2 + FH - r1);   // spans both rows (FH * 2 + 6 at 100%)
 
         NovaLbl(label35, c1, r3, L, FH);
         NovaPlace(txtTicketName, c1 + L, r3, f1, FH);
-        chkAutoUpgrade.SetBounds(c2, r3, 224, FH);
-        chkConfirmOnly.SetBounds(c2 + 232, r3, R - (c2 + 232), FH);
+        int confX = c2 + Nv(232);
+        chkAutoUpgrade.SetBounds(c2, r3, Nv(224), FH);
+        chkConfirmOnly.SetBounds(confX, r3, R - confX, FH);
 
         // optional rows the original design keeps hidden (shown only if code turns them on)
-        chkBedroll.SetBounds(c2, r3 + FH + 4, 300, 24);
-        checkBox1.SetBounds(c2 + 300, r3 + FH + 4, 260, 24);
-        cboIrctcId.SetBounds(c1 + L, r3 + FH + 4, f1, 24);
+        int oy = r3 + FH + Nv(4), oh = Nv(24);
+        chkBedroll.SetBounds(c2, oy, Nv(300), oh);
+        checkBox1.SetBounds(c2 + Nv(300), oy, Nv(260), oh);
+        cboIrctcId.SetBounds(c1 + L, oy, f1, oh);
 
-        int h = r3 + FH + 14;
-        if (Want(chkBedroll) || Want(checkBox1) || Want(cboIrctcId)) h += 30;
+        int h = r3 + FH + Nv(14);
+        if (Want(chkBedroll) || Want(checkBox1) || Want(cboIrctcId)) h += Nv(30);
         return h;
     }
 
@@ -5220,7 +5278,7 @@ internal class frmAddTkt : Form
         {
             using (SolidBrush page = new SolidBrush(NV_Page)) g.FillRectangle(page, c.ClientRectangle);
             Rectangle r = new Rectangle(0, 0, c.Width - 1, c.Height - 1);
-            using (GraphicsPath p = NovaPath(r, 10))
+            using (GraphicsPath p = NovaPath(r, Nv(10)))
             {
                 using (SolidBrush fill = new SolidBrush(NV_Card)) g.FillPath(fill, p);
                 using (Pen pen = new Pen(NV_CardLine, 1f)) g.DrawPath(pen, p);
@@ -5234,25 +5292,25 @@ internal class frmAddTkt : Form
         string title;
         if (novaTitles.TryGetValue(c, out title))
         {
-            using (SolidBrush ob = new SolidBrush(NV_Orange)) g.FillRectangle(ob, 16, 10, 3, 14);
-            using (Font tf = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold))
-                TextRenderer.DrawText(g, title, tf, new Point(26, 8), NV_Text, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            using (SolidBrush ob = new SolidBrush(NV_Orange)) g.FillRectangle(ob, Nv(16), Nv(10), Nv(3), Nv(14));
+            using (Font tf = NvFont("Segoe UI Semibold", 9.5F, FontStyle.Bold))
+                TextRenderer.DrawText(g, title, tf, new Point(Nv(26), Nv(8)), NV_Text, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             using (Pen lp = new Pen(Color.FromArgb(232, 239, 250), 1f))
-                g.DrawLine(lp, 16, 31, c.Width - 17, 31);
+                g.DrawLine(lp, Nv(16), Nv(31), c.Width - Nv(17), Nv(31));
         }
 
         if (c == CGAA0)
         {
             // light band behind the column headings
-            Rectangle hb = new Rectangle(12, 36, c.Width - 24, 24);
-            using (GraphicsPath hp = NovaPath(hb, 6))
+            Rectangle hb = new Rectangle(Nv(12), Nv(36), c.Width - Nv(24), Nv(24));
+            using (GraphicsPath hp = NovaPath(hb, Nv(6)))
             using (SolidBrush b = new SolidBrush(Color.FromArgb(242, 247, 254))) g.FillPath(b, hp);
         }
 
         if (c == panel4 && Want(BA0AA))
         {
             // fare value chip
-            Rectangle chip = new Rectangle(BA0AA.Left - 4, BA0AA.Top, BA0AA.Width + 8, BA0AA.Height);
+            Rectangle chip = new Rectangle(BA0AA.Left - Nv(4), BA0AA.Top, BA0AA.Width + Nv(8), BA0AA.Height);
             using (GraphicsPath cp = NovaPath(chip, chip.Height / 2))
             {
                 using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 243, 228))) g.FillPath(b, cp);
@@ -5278,30 +5336,42 @@ internal class frmAddTkt : Form
         Rectangle r = new Rectangle(box.X, box.Y, box.Width - 1, box.Height - 1);
         if (focus && !off)
         {
-            Rectangle glow = Rectangle.Inflate(r, 2, 2);
-            using (GraphicsPath gp = NovaPath(glow, 9))
-            using (Pen gpen = new Pen(Color.FromArgb(60, NV_Orange), 3f))
+            Rectangle glow = Rectangle.Inflate(r, Nv(2), Nv(2));
+            using (GraphicsPath gp = NovaPath(glow, Nv(9)))
+            using (Pen gpen = new Pen(Color.FromArgb(60, NV_Orange), NvF(3f)))
                 g.DrawPath(gpen, gp);
         }
-        using (GraphicsPath p = NovaPath(r, 7))
+        using (GraphicsPath p = NovaPath(r, Nv(7)))
         {
             using (SolidBrush b = new SolidBrush(off ? NV_FieldOff : NV_Card)) g.FillPath(b, p);
             Color line = off ? NV_FieldLine : (focus ? NV_Orange : (hot ? NV_FieldHot : NV_FieldLine));
-            using (Pen pen = new Pen(line, focus && !off ? 1.6f : 1f)) g.DrawPath(pen, p);
+            using (Pen pen = new Pen(line, focus && !off ? NvF(1.6f) : 1f)) g.DrawPath(pen, p);
         }
 
         string icon;
         if (novaIcon.TryGetValue(f, out icon))
         {
             Color ic = off ? NV_Cue : (focus ? NV_Orange : Color.FromArgb(108, 132, 168));
-            NovaDrawIcon(g, icon, new Rectangle(box.X + 9, box.Y + (box.Height - 16) / 2, 16, 16), ic);
+            NovaDrawIcon(g, icon, new Rectangle(box.X + Nv(9), box.Y + (box.Height - Nv(16)) / 2, Nv(16), Nv(16)), ic);
         }
     }
 
     private void NovaDrawIcon(Graphics g, string kind, Rectangle r, Color c)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        if (kind == "rupee")   // text glyph: drawn with a DPI-sized font, outside the scaled shapes below
+        {
+            using (Font rf = NvFont("Segoe UI", 10.5F, FontStyle.Bold))
+                TextRenderer.DrawText(g, "\u20B9", rf, r, c,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            return;
+        }
         float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f;
+        // the shapes are drawn in 100% units around the centre; above 100% they are scaled as a whole
+        GraphicsState gs = null;
+        if (nvK != 1f) { gs = g.Save(); g.TranslateTransform(cx, cy); g.ScaleTransform(nvK, nvK); cx = 0f; cy = 0f; }
+        try
+        {
         using (SolidBrush b = new SolidBrush(c))
         using (Pen p = new Pen(c, 1.6f))
         {
@@ -5367,11 +5437,6 @@ internal class frmAddTkt : Form
                     g.DrawLine(p, cx - 3.5f, cy, cx - 1f, cy + 3f);
                     g.DrawLine(p, cx - 1f, cy + 3f, cx + 4f, cy - 3f);
                     break;
-                case "rupee":
-                    using (Font rf = new Font("Segoe UI", 10.5F, FontStyle.Bold))
-                        TextRenderer.DrawText(g, "â‚¹", rf, r, c,
-                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-                    break;
                 case "swap":
                     g.DrawLine(p, cx - 6f, cy - 3f, cx + 6f, cy - 3f);
                     g.DrawLine(p, cx + 6f, cy - 3f, cx + 3f, cy - 6f);
@@ -5391,6 +5456,11 @@ internal class frmAddTkt : Form
                         g.DrawLine(dp, cx + 2.5f, cy - 4.5f, cx + 2.5f, cy + 4.5f);
                     break;
             }
+        }
+        }
+        finally
+        {
+            if (gs != null) g.Restore(gs);
         }
     }
 
@@ -5427,24 +5497,24 @@ internal class frmAddTkt : Form
             if (cue && !novaComboCue.TryGetValue(cb, out txt)) txt = "";
 
             Color fg = !cb.Enabled ? NV_Cue : (cue ? NV_Cue : NV_Text);
-            TextRenderer.DrawText(g, txt, cb.Font, new Rectangle(8, 0, Math.Max(8, vw - 24), cb.Height), fg,
+            TextRenderer.DrawText(g, txt, cb.Font, new Rectangle(Nv(8), 0, Math.Max(8, vw - Nv(24)), cb.Height), fg,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
-            int cx = 1 + vw - 11, cy = cb.Height / 2;
+            int cx = 1 + vw - Nv(11), cy = cb.Height / 2;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             bool open = cb.DroppedDown;
-            using (Pen p = new Pen(!cb.Enabled ? NV_Cue : (open ? NV_Orange : NV_Blue), 1.6f))
+            using (Pen p = new Pen(!cb.Enabled ? NV_Cue : (open ? NV_Orange : NV_Blue), NvF(1.6f)))
             {
                 p.StartCap = LineCap.Round; p.EndCap = LineCap.Round;
                 if (open)
                 {
-                    g.DrawLine(p, cx - 4, cy + 2, cx, cy - 2);
-                    g.DrawLine(p, cx, cy - 2, cx + 4, cy + 2);
+                    g.DrawLine(p, cx - Nv(4), cy + Nv(2), cx, cy - Nv(2));
+                    g.DrawLine(p, cx, cy - Nv(2), cx + Nv(4), cy + Nv(2));
                 }
                 else
                 {
-                    g.DrawLine(p, cx - 4, cy - 2, cx, cy + 2);
-                    g.DrawLine(p, cx, cy + 2, cx + 4, cy - 2);
+                    g.DrawLine(p, cx - Nv(4), cy - Nv(2), cx, cy + Nv(2));
+                    g.DrawLine(p, cx, cy + Nv(2), cx + Nv(4), cy - Nv(2));
                 }
             }
             return;
@@ -5459,30 +5529,30 @@ internal class frmAddTkt : Form
         if (sel || current)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle pill = new Rectangle(r.X + 3, r.Y + 2, Math.Max(4, r.Width - 6), Math.Max(4, r.Height - 4));
-            using (GraphicsPath pp = NovaPath(pill, 6))
+            Rectangle pill = new Rectangle(r.X + Nv(3), r.Y + Nv(2), Math.Max(4, r.Width - Nv(6)), Math.Max(4, r.Height - Nv(4)));
+            using (GraphicsPath pp = NovaPath(pill, Nv(6)))
             using (SolidBrush pb = new SolidBrush(sel ? Color.FromArgb(255, 238, 216) : Color.FromArgb(244, 248, 255)))
                 g.FillPath(pb, pp);
             if (sel)
                 using (SolidBrush bar = new SolidBrush(NV_Orange))
-                    g.FillRectangle(bar, pill.X, pill.Y + 4, 3, Math.Max(2, pill.Height - 8));
+                    g.FillRectangle(bar, pill.X, pill.Y + Nv(4), Nv(3), Math.Max(2, pill.Height - Nv(8)));
         }
 
         if (e.Index >= cb.Items.Count) return;
         Color rowFg = current ? NovaMix(NV_Orange, Color.Black, 0.25f) : NV_Text;
         TextRenderer.DrawText(g, cb.GetItemText(cb.Items[e.Index]), cb.Font,
-            new Rectangle(r.X + 12, r.Y, Math.Max(8, r.Width - 34), r.Height), rowFg,
+            new Rectangle(r.X + Nv(12), r.Y, Math.Max(8, r.Width - Nv(34)), r.Height), rowFg,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
         if (current)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            int tx = r.Right - 20, ty = r.Y + r.Height / 2;
-            using (Pen tp = new Pen(NV_Orange, 1.8f))
+            int tx = r.Right - Nv(20), ty = r.Y + r.Height / 2;
+            using (Pen tp = new Pen(NV_Orange, NvF(1.8f)))
             {
                 tp.StartCap = LineCap.Round; tp.EndCap = LineCap.Round;
-                g.DrawLine(tp, tx, ty, tx + 3, ty + 3);
-                g.DrawLine(tp, tx + 3, ty + 3, tx + 9, ty - 4);
+                g.DrawLine(tp, tx, ty, tx + Nv(3), ty + Nv(3));
+                g.DrawLine(tp, tx + Nv(3), ty + Nv(3), tx + Nv(9), ty - Nv(4));
             }
         }
     }
@@ -5491,7 +5561,7 @@ internal class frmAddTkt : Form
 
     private void NovaComboMeasure(object sender, MeasureItemEventArgs e)
     {
-        if (e.Index >= 0) e.ItemHeight = NV_LIST_ROW;
+        if (e.Index >= 0) e.ItemHeight = Nv(NV_LIST_ROW);
     }
 
     private void NovaBtnPaint(object sender, PaintEventArgs e)
@@ -5538,7 +5608,7 @@ internal class frmAddTkt : Form
             fg = NovaMix(acc, Color.Black, 0.18f);
         }
 
-        int rad = kind == "swap" ? r.Height / 2 : 8;
+        int rad = kind == "swap" ? r.Height / 2 : Nv(8);
         using (GraphicsPath p = NovaPath(r, rad))
         {
             using (LinearGradientBrush lg = new LinearGradientBrush(new Rectangle(r.X, r.Y, Math.Max(1, r.Width), Math.Max(1, r.Height)),
@@ -5552,17 +5622,17 @@ internal class frmAddTkt : Form
 
         if (kind == "swap")
         {
-            NovaDrawIcon(g, "swap", new Rectangle(r.X + (r.Width - 16) / 2, r.Y + (r.Height - 16) / 2 + (down ? 1 : 0), 16, 16), fg);
+            NovaDrawIcon(g, "swap", new Rectangle(r.X + (r.Width - Nv(16)) / 2, r.Y + (r.Height - Nv(16)) / 2 + (down ? 1 : 0), Nv(16), Nv(16)), fg);
             return;
         }
 
         string text = NovaCaption(b.Text).ToUpperInvariant();
         if (b == btnOk && text == "SAVE") text = "SAVE TICKET";
 
-        int isz = kind == "primary" ? 18 : 16, igap = 8;
+        int isz = kind == "primary" ? Nv(18) : Nv(16), igap = Nv(8);
         int tw = TextRenderer.MeasureText(g, text, b.Font, new Size(2000, 100), TextFormatFlags.NoPadding).Width;
         int total = isz + igap + tw;
-        if (total > r.Width - 24)   // never let icon/text touch the edges: drop the icon if space is short
+        if (total > r.Width - Nv(24))   // never let icon/text touch the edges: drop the icon if space is short
         {
             isz = 0; igap = 0;
             total = tw;
@@ -5570,7 +5640,7 @@ internal class frmAddTkt : Form
         int sx = r.X + (r.Width - total) / 2;
         int oy = down ? 1 : 0;
         if (isz > 0) NovaDrawIcon(g, icon, new Rectangle(sx, r.Y + (r.Height - isz) / 2 + oy, isz, isz), fg);
-        TextRenderer.DrawText(g, text, b.Font, new Rectangle(sx + isz + igap, r.Y + oy, tw + 4, r.Height), fg,
+        TextRenderer.DrawText(g, text, b.Font, new Rectangle(sx + isz + igap, r.Y + oy, tw + Nv(4), r.Height), fg,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
     }
 
@@ -5608,7 +5678,7 @@ internal class frmAddTkt : Form
         bool grid = c.Parent == CGAA0;
         string text = grid ? "" : (c.Text ?? "").Trim();
         bool hasText = text.Length > 0;
-        int s = 16;
+        int s = Nv(16);
         Rectangle box = hasText
             ? new Rectangle(1, (c.Height - s) / 2, s, s)
             : new Rectangle((c.Width - s) / 2, (c.Height - s) / 2, s, s);
@@ -5616,21 +5686,21 @@ internal class frmAddTkt : Form
         bool on = c.Checked, hot = novaHot.Contains(c), en = c.Enabled;
         Color fill = !en ? NV_FieldOff : (on ? NV_Orange : (hot ? Color.FromArgb(255, 244, 230) : NV_Card));
         Color line = !en ? NV_FieldLine : (on ? NovaMix(NV_Orange, Color.Black, 0.12f) : (hot ? NV_Orange : Color.FromArgb(172, 192, 222)));
-        using (GraphicsPath p = NovaPath(box, 4))
+        using (GraphicsPath p = NovaPath(box, Nv(4)))
         {
             using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p);
             using (Pen pen = new Pen(line, 1.2f)) g.DrawPath(pen, p);
         }
         if (on)
-            using (Pen t = new Pen(en ? Color.White : NV_Cue, 2f))
+            using (Pen t = new Pen(en ? Color.White : NV_Cue, NvF(2f)))
             {
                 t.StartCap = LineCap.Round; t.EndCap = LineCap.Round;
-                g.DrawLine(t, box.X + 4, box.Y + 8, box.X + 7, box.Y + 11);
-                g.DrawLine(t, box.X + 7, box.Y + 11, box.X + 12, box.Y + 5);
+                g.DrawLine(t, box.X + Nv(4), box.Y + Nv(8), box.X + Nv(7), box.Y + Nv(11));
+                g.DrawLine(t, box.X + Nv(7), box.Y + Nv(11), box.X + Nv(12), box.Y + Nv(5));
             }
 
         if (hasText)
-            TextRenderer.DrawText(g, text, c.Font, new Rectangle(s + 8, 0, Math.Max(4, c.Width - s - 8), c.Height),
+            TextRenderer.DrawText(g, text, c.Font, new Rectangle(s + Nv(8), 0, Math.Max(4, c.Width - s - Nv(8)), c.Height),
                 en ? NV_Text : NV_Cue,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.HidePrefix |
                 TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
@@ -5645,7 +5715,7 @@ internal class frmAddTkt : Form
         using (SolidBrush clear = new SolidBrush(NV_Card)) g.FillRectangle(clear, l.ClientRectangle);
         Rectangle r = new Rectangle(0, 0, l.Width - 1, l.Height - 1);
         using (SolidBrush b = new SolidBrush(Color.FromArgb(232, 240, 252))) g.FillEllipse(b, r);
-        using (Font f = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold))
+        using (Font f = NvFont("Segoe UI Semibold", 8.5F, FontStyle.Bold))
             TextRenderer.DrawText(g, l.Text, f, r, NV_Blue,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
@@ -5659,21 +5729,21 @@ internal class frmAddTkt : Form
         bool hot = novaHot.Contains(c);
         using (SolidBrush clear = new SolidBrush(NV_Card)) g.FillRectangle(clear, c.ClientRectangle);
         Rectangle r = new Rectangle(0, 0, c.Width - 1, c.Height - 1);
-        using (GraphicsPath p = NovaPath(r, 6))
+        using (GraphicsPath p = NovaPath(r, Nv(6)))
         using (SolidBrush b = new SolidBrush(hot ? Color.FromArgb(255, 236, 214) : Color.FromArgb(236, 243, 253)))
             g.FillPath(b, p);
         int cx = c.Width / 2, cy = c.Height / 2;
-        using (Pen pen = new Pen(hot ? NV_Orange : NV_BtnBlue, 1.6f))
+        using (Pen pen = new Pen(hot ? NV_Orange : NV_BtnBlue, NvF(1.6f)))
         {
             pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round;
-            g.DrawLine(pen, cx - 4, cy - 2, cx, cy + 2);
-            g.DrawLine(pen, cx, cy + 2, cx + 4, cy - 2);
+            g.DrawLine(pen, cx - Nv(4), cy - Nv(2), cx, cy + Nv(2));
+            g.DrawLine(pen, cx, cy + Nv(2), cx + Nv(4), cy - Nv(2));
         }
     }
 
     private void NovaAvailPaint(object sender, PaintEventArgs e)
     {
-        NovaDrawIcon(e.Graphics, "chart", new Rectangle(2, (lblAvailability.Height - 16) / 2, 16, 16), NV_BtnBlue);
+        NovaDrawIcon(e.Graphics, "chart", new Rectangle(Nv(2), (lblAvailability.Height - Nv(16)) / 2, Nv(16), Nv(16)), NV_BtnBlue);
     }
 
     private void NovaClosePaint(object sender, PaintEventArgs e)
@@ -5684,6 +5754,7 @@ internal class frmAddTkt : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
+        if (nvK != 1f) g.ScaleTransform(nvK, nvK);   // badge geometry is drawn in 100% units
         CbDrawCloseBadge(g, novaCloseHot, novaCloseDown);
     }
 
@@ -5741,15 +5812,15 @@ internal class frmAddTkt : Form
             new Rectangle(0, 0, Math.Max(2, r.Width), Math.Max(2, r.Height)), NV_Blue, NV_Blue2, LinearGradientMode.Horizontal))
             g.FillRectangle(bg, r);
         using (SolidBrush b = new SolidBrush(NV_Orange))
-            g.FillRectangle(b, 0, r.Height - 3, r.Width, 3);
+            g.FillRectangle(b, 0, r.Height - Nv(3), r.Width, Nv(3));
 
         // ticket icon in a soft white chip
-        Rectangle chip = new Rectangle(14, (r.Height - 3 - 24) / 2, 24, 24);
+        Rectangle chip = new Rectangle(Nv(14), (r.Height - Nv(3) - Nv(24)) / 2, Nv(24), Nv(24));
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (GraphicsPath cp = NovaPath(chip, 7))
+        using (GraphicsPath cp = NovaPath(chip, Nv(7)))
         using (SolidBrush cb = new SolidBrush(Color.FromArgb(46, 255, 255, 255)))
             g.FillPath(cb, cp);
-        NovaDrawIcon(g, "ticket", new Rectangle(chip.X + 4, chip.Y + 4, 16, 16), Color.White);
+        NovaDrawIcon(g, "ticket", new Rectangle(chip.X + Nv(4), chip.Y + Nv(4), Nv(16), Nv(16)), Color.White);
     }
 
     private void NovaFormPaint(object sender, PaintEventArgs e)
@@ -5784,6 +5855,13 @@ internal class frmAddTkt : Form
     private const int CAL_PAD = 12, CAL_CW = 34, CAL_CH = 30, CAL_GRID_Y = 72, CAL_FOOT = 46;
     private static readonly string[] CAL_CHIPS = { "Today", "Tomorrow", "+1 Week" };
 
+    // the calendar geometry above at the current DPI scale
+    private int CalPad { get { return Nv(CAL_PAD); } }
+    private int CalCW { get { return Nv(CAL_CW); } }
+    private int CalCH { get { return Nv(CAL_CH); } }
+    private int CalGridY { get { return Nv(CAL_GRID_Y); } }
+    private int CalFoot { get { return Nv(CAL_FOOT); } }
+
     private void NovaSetupDate()
     {
         dtDate.Visible = false;
@@ -5814,50 +5892,72 @@ internal class frmAddTkt : Form
 
         Rectangle r = new Rectangle(1, 1, c.Width - 3, c.Height - 3);
         if (open && en)
-            using (GraphicsPath gp = NovaPath(new Rectangle(0, 0, c.Width - 1, c.Height - 1), 8))
-            using (Pen glow = new Pen(Color.FromArgb(60, NV_Orange), 2f))
+            using (GraphicsPath gp = NovaPath(new Rectangle(0, 0, c.Width - 1, c.Height - 1), Nv(8)))
+            using (Pen glow = new Pen(Color.FromArgb(60, NV_Orange), NvF(2f)))
                 g.DrawPath(glow, gp);
-        using (GraphicsPath p = NovaPath(r, 7))
+        using (GraphicsPath p = NovaPath(r, Nv(7)))
         {
             using (SolidBrush b = new SolidBrush(en ? NV_Card : NV_FieldOff)) g.FillPath(b, p);
             Color line = !en ? NV_FieldLine : (open ? NV_Orange : (hot ? NV_FieldHot : NV_FieldLine));
-            using (Pen pen = new Pen(line, open ? 1.6f : 1f)) g.DrawPath(pen, p);
+            using (Pen pen = new Pen(line, open ? NvF(1.6f) : 1f)) g.DrawPath(pen, p);
         }
 
         // calendar chip
-        Rectangle chip = new Rectangle(5, (c.Height - 22) / 2, 22, 22);
-        using (GraphicsPath cp = NovaPath(chip, 6))
+        Rectangle chip = new Rectangle(Nv(5), (c.Height - Nv(22)) / 2, Nv(22), Nv(22));
+        using (GraphicsPath cp = NovaPath(chip, Nv(6)))
         using (SolidBrush cb = new SolidBrush(en ? Color.FromArgb(255, 239, 220) : Color.FromArgb(234, 239, 246)))
             g.FillPath(cb, cp);
-        NovaCalIcon(g, new Rectangle(chip.X + 4, chip.Y + 4, 14, 14), en ? NovaMix(NV_Orange, Color.Black, 0.10f) : NV_Cue);
+        NovaCalIcon(g, new Rectangle(chip.X + Nv(4), chip.Y + Nv(4), Nv(14), Nv(14)), en ? NovaMix(NV_Orange, Color.Black, 0.10f) : NV_Cue);
 
         DateTime d = dtDate.Value;
         string day = d.ToString("ddd", CultureInfo.InvariantCulture);
         string date = d.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
-        int x = chip.Right + 8;
-        using (Font fd = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold))
-        using (Font fw = new Font("Segoe UI", 8.5F, FontStyle.Regular))
+        int x = chip.Right + Nv(8);
+        using (Font fd = NvFont("Segoe UI Semibold", 9.5F, FontStyle.Bold))
+        using (Font fw = NvFont("Segoe UI", 8.5F, FontStyle.Regular))
         {
-            int limit = c.Width - 26;   // keep clear of the chevron
+            int limit = c.Width - Nv(26);   // keep clear of the chevron
             int w1 = TextRenderer.MeasureText(g, date, fd, new Size(400, 40), TextFormatFlags.NoPadding).Width;
             TextRenderer.DrawText(g, date, fd, new Rectangle(x, 0, Math.Min(w1 + 2, limit - x), c.Height), en ? NV_Text : NV_Cue,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
             int w2 = TextRenderer.MeasureText(g, day, fw, new Size(400, 40), TextFormatFlags.NoPadding).Width;
-            if (x + w1 + 6 + w2 <= limit)   // weekday only when it fits
-                TextRenderer.DrawText(g, day, fw, new Rectangle(x + w1 + 6, 0, w2 + 2, c.Height), NV_Head,
+            if (x + w1 + Nv(6) + w2 <= limit)   // weekday only when it fits
+                TextRenderer.DrawText(g, day, fw, new Rectangle(x + w1 + Nv(6), 0, w2 + 2, c.Height), NV_Head,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
         }
 
-        int cx = c.Width - 14, cy = c.Height / 2;
-        using (Pen pc = new Pen(!en ? NV_Cue : (open ? NV_Orange : NV_Blue), 1.6f))
+        int cx = c.Width - Nv(14), cy = c.Height / 2;
+        int a = Nv(4), b2 = Nv(2);   // chevron half-width / half-height
+        using (Pen pc = new Pen(!en ? NV_Cue : (open ? NV_Orange : NV_Blue), NvF(1.6f)))
         {
             pc.StartCap = LineCap.Round; pc.EndCap = LineCap.Round;
-            if (open) { g.DrawLine(pc, cx - 4, cy + 2, cx, cy - 2); g.DrawLine(pc, cx, cy - 2, cx + 4, cy + 2); }
-            else { g.DrawLine(pc, cx - 4, cy - 2, cx, cy + 2); g.DrawLine(pc, cx, cy + 2, cx + 4, cy - 2); }
+            if (open) { g.DrawLine(pc, cx - a, cy + b2, cx, cy - b2); g.DrawLine(pc, cx, cy - b2, cx + a, cy + b2); }
+            else { g.DrawLine(pc, cx - a, cy - b2, cx, cy + b2); g.DrawLine(pc, cx, cy + b2, cx + a, cy - b2); }
         }
     }
 
     private void NovaCalIcon(Graphics g, Rectangle r, Color c)
+    {
+        // drawn in 100% units (a 14px box); above 100% the whole icon is scaled inside r
+        GraphicsState gs = null;
+        if (nvK != 1f)
+        {
+            gs = g.Save();
+            g.TranslateTransform(r.X, r.Y);
+            g.ScaleTransform(nvK, nvK);
+            r = new Rectangle(0, 0, (int)Math.Round(r.Width / nvK), (int)Math.Round(r.Height / nvK));
+        }
+        try
+        {
+            NovaCalIconShape(g, r, c);
+        }
+        finally
+        {
+            if (gs != null) g.Restore(gs);
+        }
+    }
+
+    private void NovaCalIconShape(Graphics g, Rectangle r, Color c)
     {
         using (Pen p = new Pen(c, 1.4f))
         {
@@ -5885,8 +5985,8 @@ internal class frmAddTkt : Form
         novaCalMonth = new DateTime(dtDate.Value.Year, dtDate.Value.Month, 1);
         novaCalHot = null;
 
-        int w = CAL_PAD * 2 + 7 * CAL_CW;
-        int h = CAL_GRID_Y + 6 * CAL_CH + CAL_FOOT;
+        int w = CalPad * 2 + 7 * CalCW;
+        int h = CalGridY + 6 * CalCH + CalFoot;
 
         novaCalPanel = new NovaBufferedPanel { BackColor = NV_Card, Size = new Size(w, h), Margin = Padding.Empty };
         novaCalPanel.Paint += NovaCalPaint;
@@ -5926,7 +6026,7 @@ internal class frmAddTkt : Form
             BackColor = NV_Card
         };
         dd.Items.Add(host);
-        using (GraphicsPath rp = NovaPath(new Rectangle(0, 0, w, h), 12))
+        using (GraphicsPath rp = NovaPath(new Rectangle(0, 0, w, h), Nv(12)))
             dd.Region = new Region(rp);
 
         dd.Closed += delegate
@@ -5939,7 +6039,7 @@ internal class frmAddTkt : Form
         };
 
         novaCal = dd;
-        dd.Show(novaDate, new Point(novaDate.Width - w, novaDate.Height + 6));
+        dd.Show(novaDate, new Point(novaDate.Width - w, novaDate.Height + Nv(6)));
         novaCalPanel.Focus();
         novaDate.Invalidate();
     }
@@ -5952,15 +6052,15 @@ internal class frmAddTkt : Form
         try { dd.Close(ToolStripDropDownCloseReason.CloseCalled); } catch { }
     }
 
-    private Rectangle NovaCalPrev() { return new Rectangle(CAL_PAD, 10, 28, 28); }
-    private Rectangle NovaCalNext() { return new Rectangle(CAL_PAD + 7 * CAL_CW - 28, 10, 28, 28); }
+    private Rectangle NovaCalPrev() { return new Rectangle(CalPad, Nv(10), Nv(28), Nv(28)); }
+    private Rectangle NovaCalNext() { return new Rectangle(CalPad + 7 * CalCW - Nv(28), Nv(10), Nv(28), Nv(28)); }
 
     private Rectangle NovaCalChip(int i)
     {
-        int gap = 8;
-        int cw = (7 * CAL_CW - gap * 2) / 3;
-        int y = CAL_GRID_Y + 6 * CAL_CH + 8;
-        return new Rectangle(CAL_PAD + i * (cw + gap), y, cw, 28);
+        int gap = Nv(8);
+        int cw = (7 * CalCW - gap * 2) / 3;
+        int y = CalGridY + 6 * CalCH + Nv(8);
+        return new Rectangle(CalPad + i * (cw + gap), y, cw, Nv(28));
     }
 
     private DateTime NovaCalDay(int idx)
@@ -5980,8 +6080,8 @@ internal class frmAddTkt : Form
         if (NovaCalNext().Contains(p)) return "next";
         for (int i = 0; i < CAL_CHIPS.Length; i++) if (NovaCalChip(i).Contains(p)) return "c" + i;
 
-        int col = (p.X - CAL_PAD) / CAL_CW, row = (p.Y - CAL_GRID_Y) / CAL_CH;
-        if (p.X < CAL_PAD || p.Y < CAL_GRID_Y || col < 0 || col > 6 || row < 0 || row > 5) return null;
+        int col = (p.X - CalPad) / CalCW, row = (p.Y - CalGridY) / CalCH;
+        if (p.X < CalPad || p.Y < CalGridY || col < 0 || col > 6 || row < 0 || row > 5) return null;
         int idx = row * 7 + col;
         return NovaCalAllowed(NovaCalDay(idx)) ? "d" + idx : null;
     }
@@ -6014,7 +6114,7 @@ internal class frmAddTkt : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
         Rectangle all = new Rectangle(0, 0, p.Width - 1, p.Height - 1);
-        using (GraphicsPath ap = NovaPath(all, 12))
+        using (GraphicsPath ap = NovaPath(all, Nv(12)))
         {
             using (SolidBrush b = new SolidBrush(NV_Card)) g.FillPath(b, ap);
             using (Pen pen = new Pen(NV_CardLine, 1.2f)) g.DrawPath(pen, ap);
@@ -6025,62 +6125,62 @@ internal class frmAddTkt : Form
         {
             Rectangle br = k == "prev" ? NovaCalPrev() : NovaCalNext();
             bool hot = novaCalHot == k;
-            using (GraphicsPath bp = NovaPath(br, 14))
+            using (GraphicsPath bp = NovaPath(br, Nv(14)))
             using (SolidBrush bb = new SolidBrush(hot ? Color.FromArgb(255, 239, 220) : Color.FromArgb(242, 247, 254)))
                 g.FillPath(bb, bp);
             int cx = br.X + br.Width / 2, cy = br.Y + br.Height / 2;
-            using (Pen ch = new Pen(hot ? NV_Orange : NV_Blue, 1.8f))
+            using (Pen ch = new Pen(hot ? NV_Orange : NV_Blue, NvF(1.8f)))
             {
                 ch.StartCap = LineCap.Round; ch.EndCap = LineCap.Round;
                 int d = k == "prev" ? -1 : 1;
-                g.DrawLine(ch, cx - 2 * d, cy - 5, cx + 3 * d, cy);
-                g.DrawLine(ch, cx + 3 * d, cy, cx - 2 * d, cy + 5);
+                g.DrawLine(ch, cx - Nv(2) * d, cy - Nv(5), cx + Nv(3) * d, cy);
+                g.DrawLine(ch, cx + Nv(3) * d, cy, cx - Nv(2) * d, cy + Nv(5));
             }
         }
-        using (Font tf = new Font("Segoe UI Semibold", 10.5F, FontStyle.Bold))
+        using (Font tf = NvFont("Segoe UI Semibold", 10.5F, FontStyle.Bold))
             TextRenderer.DrawText(g, novaCalMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture), tf,
-                new Rectangle(CAL_PAD + 30, 10, 7 * CAL_CW - 60, 28), NV_Text,
+                new Rectangle(CalPad + Nv(30), Nv(10), 7 * CalCW - Nv(60), Nv(28)), NV_Text,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         // weekday names
         string[] wd = { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" };
-        using (Font wf = new Font("Segoe UI Semibold", 8F, FontStyle.Bold))
+        using (Font wf = NvFont("Segoe UI Semibold", 8F, FontStyle.Bold))
             for (int i = 0; i < 7; i++)
-                TextRenderer.DrawText(g, wd[i], wf, new Rectangle(CAL_PAD + i * CAL_CW, 46, CAL_CW, 20),
+                TextRenderer.DrawText(g, wd[i], wf, new Rectangle(CalPad + i * CalCW, Nv(46), CalCW, Nv(20)),
                     i == 0 ? Color.FromArgb(214, 88, 60) : NV_Head,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         using (Pen lp = new Pen(Color.FromArgb(234, 240, 250), 1f))
-            g.DrawLine(lp, CAL_PAD, CAL_GRID_Y - 3, CAL_PAD + 7 * CAL_CW, CAL_GRID_Y - 3);
+            g.DrawLine(lp, CalPad, CalGridY - Nv(3), CalPad + 7 * CalCW, CalGridY - Nv(3));
 
         // days
         DateTime today = DateTime.Today, sel = dtDate.Value.Date;
-        using (Font df = new Font("Segoe UI", 9.5F, FontStyle.Regular))
-        using (Font dfb = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold))
+        using (Font df = NvFont("Segoe UI", 9.5F, FontStyle.Regular))
+        using (Font dfb = NvFont("Segoe UI Semibold", 9.5F, FontStyle.Bold))
         {
             for (int i = 0; i < 42; i++)
             {
                 DateTime d = NovaCalDay(i);
-                Rectangle cell = new Rectangle(CAL_PAD + (i % 7) * CAL_CW, CAL_GRID_Y + (i / 7) * CAL_CH, CAL_CW, CAL_CH);
-                Rectangle pill = Rectangle.Inflate(cell, -3, -2);
+                Rectangle cell = new Rectangle(CalPad + (i % 7) * CalCW, CalGridY + (i / 7) * CalCH, CalCW, CalCH);
+                Rectangle pill = Rectangle.Inflate(cell, -Nv(3), -Nv(2));
                 bool inMonth = d.Month == novaCalMonth.Month;
                 bool allowed = NovaCalAllowed(d);
                 bool isSel = d == sel, isToday = d == today, hot = novaCalHot == "d" + i;
 
                 if (isSel)
                 {
-                    using (GraphicsPath sp = NovaPath(pill, 8))
+                    using (GraphicsPath sp = NovaPath(pill, Nv(8)))
                     using (LinearGradientBrush sb = new LinearGradientBrush(pill, NovaMix(NV_Orange, Color.White, 0.12f), NV_Orange, LinearGradientMode.Vertical))
                         g.FillPath(sb, sp);
                 }
                 else if (hot)
                 {
-                    using (GraphicsPath hp = NovaPath(pill, 8))
+                    using (GraphicsPath hp = NovaPath(pill, Nv(8)))
                     using (SolidBrush hb = new SolidBrush(Color.FromArgb(234, 243, 255)))
                         g.FillPath(hb, hp);
                 }
                 if (isToday && !isSel)
-                    using (GraphicsPath tp = NovaPath(pill, 8))
-                    using (Pen tpen = new Pen(NV_Orange, 1.4f))
+                    using (GraphicsPath tp = NovaPath(pill, Nv(8)))
+                    using (Pen tpen = new Pen(NV_Orange, NvF(1.4f)))
                         g.DrawPath(tpen, tp);
 
                 Color fc = isSel ? Color.White
@@ -6093,7 +6193,7 @@ internal class frmAddTkt : Form
         }
 
         // quick chips
-        using (Font cf = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold))
+        using (Font cf = NvFont("Segoe UI Semibold", 8.5F, FontStyle.Bold))
             for (int i = 0; i < CAL_CHIPS.Length; i++)
             {
                 Rectangle cr = NovaCalChip(i);

@@ -133,6 +133,7 @@ internal class frmBackup : Form
     private static readonly Color XB_FRAME = Color.FromArgb(178, 196, 226);
     private static readonly Color XB_RED = Color.FromArgb(220, 38, 38);
 
+    // All pixel numbers in this theme are 100% (96 DPI) values; they go through Xb()/Xbf()/XbR() below.
     private const int XB_W = 560, XB_H = 332, XB_HEAD = 44;
     private static readonly Rectangle XB_CARD = new Rectangle(12, 96, 536, 186);
     private static readonly Rectangle XB_PAGE = new Rectangle(18, 102, 524, 174);
@@ -140,15 +141,68 @@ internal class frmBackup : Form
     private static readonly string[] XB_TABS = { "Backup", "Restore", "Delete" };
     private static readonly string[] XB_TAB_ICONS = { "upload", "download", "trash" };
 
-    private readonly Font xbFTitle = new Font("Segoe UI Semibold", 11.5F);
-    private readonly Font xbFTab = new Font("Segoe UI Semibold", 9.5F);
-    private readonly Font xbFSection = new Font("Segoe UI Semibold", 10F);
-    private readonly Font xbFSub = new Font("Segoe UI", 8.25F);
-    private readonly Font xbFCaption = new Font("Segoe UI Semibold", 8.25F);
-    private readonly Font xbFChip = new Font("Segoe UI Semibold", 8.75F);
-    private readonly Font xbFField = new Font("Segoe UI", 9.75F);
-    private readonly Font xbFBtn = new Font("Segoe UI Semibold", 9.25F);
-    private readonly Font xbFNote = new Font("Segoe UI Semibold", 8.25F);
+    private Font xbFTitle = new Font("Segoe UI Semibold", 11.5F);
+    private Font xbFTab = new Font("Segoe UI Semibold", 9.5F);
+    private Font xbFSection = new Font("Segoe UI Semibold", 10F);
+    private Font xbFSub = new Font("Segoe UI", 8.25F);
+    private Font xbFCaption = new Font("Segoe UI Semibold", 8.25F);
+    private Font xbFChip = new Font("Segoe UI Semibold", 8.75F);
+    private Font xbFField = new Font("Segoe UI", 9.75F);
+    private Font xbFBtn = new Font("Segoe UI Semibold", 9.25F);
+    private Font xbFNote = new Font("Segoe UI Semibold", 8.25F);
+
+    // ---- DPI: one scale factor for the whole theme (layout + painting) ----
+    // The app is system-DPI aware, so Windows does not stretch this form: xbK = DeviceDpi / 96,
+    // capped (never below 1) so the popup fits the screen's working area. Fonts are point sizes and
+    // already follow the DPI; they are only re-made when that cap makes xbK smaller than the DPI factor.
+    private float xbK = 1f;
+
+    private int Xb(float v) { return (int)Math.Round(v * xbK); }
+
+    private float Xbf(float v) { return v * xbK; }
+
+    // scales the edges (not the width) so right / bottom edges that line up at 100% still line up
+    private Rectangle XbR(int x, int y, int w, int h)
+    {
+        int l = Xb(x), t = Xb(y);
+        return new Rectangle(l, t, Xb(x + w) - l, Xb(y + h) - t);
+    }
+
+    private Rectangle XbR(Rectangle r) { return XbR(r.X, r.Y, r.Width, r.Height); }
+
+    private void XbInitScale()
+    {
+        float dpi = DeviceDpi / 96f;
+        float fit = dpi;
+        try
+        {
+            Rectangle wa = Screen.FromPoint(Control.MousePosition).WorkingArea;
+            fit = Math.Min(wa.Width / (XB_W + 24f), wa.Height / (XB_H + 20f));   // + room for the close sticker
+        }
+        catch { }
+        xbK = Math.Min(dpi, Math.Max(1f, fit));
+
+        float screenDpi = DeviceDpi;
+        try { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) screenDpi = g.DpiY; } catch { }
+        float fk = xbK * 96f / screenDpi;   // 1 unless the fit cap shrank the popup
+        if (Math.Abs(fk - 1f) < 0.01f) return;
+        xbFTitle = XbReFont(xbFTitle, fk);
+        xbFTab = XbReFont(xbFTab, fk);
+        xbFSection = XbReFont(xbFSection, fk);
+        xbFSub = XbReFont(xbFSub, fk);
+        xbFCaption = XbReFont(xbFCaption, fk);
+        xbFChip = XbReFont(xbFChip, fk);
+        xbFField = XbReFont(xbFField, fk);
+        xbFBtn = XbReFont(xbFBtn, fk);
+        xbFNote = XbReFont(xbFNote, fk);
+    }
+
+    private static Font XbReFont(Font f, float fk)
+    {
+        Font n = new Font(f.FontFamily, f.Size * fk, f.Style, f.Unit);
+        f.Dispose();
+        return n;
+    }
 
     private readonly System.Collections.Generic.Dictionary<Control, int> xbHover =
         new System.Collections.Generic.Dictionary<Control, int>();
@@ -161,16 +215,17 @@ internal class frmBackup : Form
     private void ApplyByteNovaLatestUI()
     {
         SuspendLayout();
+        XbInitScale();
 
         BackColor = XB_BG;
         ForeColor = XB_TEXT;
         FormBorderStyle = FormBorderStyle.None;
-        ClientSize = new Size(XB_W, XB_H);
+        ClientSize = new Size(Xb(XB_W), Xb(XB_H));
         DoubleBuffered = true;
 
         // ---- header ribbon ----
         pnlHeader.Dock = DockStyle.Top;
-        pnlHeader.Height = XB_HEAD;
+        pnlHeader.Height = Xb(XB_HEAD);
         pnlHeader.BackColor = XB_ORANGE_D;
         XbBuffer(pnlHeader);
         pnlHeader.Paint -= ByteNovaBackupHeaderPaint;
@@ -183,7 +238,7 @@ internal class frmBackup : Form
         B2AAA.ForeColor = Color.White;
         B2AAA.BackColor = Color.Transparent;
         B2AAA.TextAlign = ContentAlignment.MiddleLeft;
-        B2AAA.SetBounds(52, 0, 360, XB_HEAD - 3);
+        B2AAA.SetBounds(Xb(52), 0, Xb(360), Xb(XB_HEAD) - Xb(3));
 
         // close button: red by default, white/red on hover, dark red when pressed
         btnClose.Zoom = 0;
@@ -191,7 +246,7 @@ internal class frmBackup : Form
         btnClose.BackgroundImage = null;
         btnClose.Cursor = Cursors.Hand;
         btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        btnClose.Size = new Size(36, 37);   // round corner badge (30px circle + hover growth + shadow)
+        btnClose.Size = new Size(Xb(36), Xb(37));   // round corner badge (30px circle + hover growth + shadow)
         XbPlaceClose();
         pnlHeader.Resize -= XbHeaderResized;
         pnlHeader.Resize += XbHeaderResized;
@@ -221,7 +276,7 @@ internal class frmBackup : Form
             page.ForeColor = XB_TEXT;
             page.Padding = new Padding(0);
         }
-        tabControl1.SetBounds(XB_PAGE.X - 4, XB_PAGE.Y - 4, XB_PAGE.Width + 8, XB_PAGE.Height + 8);
+        tabControl1.Bounds = XbR(XB_PAGE.X - 4, XB_PAGE.Y - 4, XB_PAGE.Width + 8, XB_PAGE.Height + 8);
         tabControl1.HandleCreated += delegate { XbPlaceTabs(); };
         tabControl1.SelectedIndexChanged += delegate { Invalidate(XbStripRect()); };
         Load += delegate { XbPlaceTabs(); };
@@ -269,7 +324,7 @@ internal class frmBackup : Form
 
         // ---- security note: soft amber bar ----
         label4.AutoSize = false;
-        label4.Bounds = new Rectangle(XB_NOTE.X + 34, XB_NOTE.Y + 1, XB_NOTE.Width - 42, XB_NOTE.Height - 2);
+        label4.Bounds = XbR(XB_NOTE.X + 34, XB_NOTE.Y + 1, XB_NOTE.Width - 42, XB_NOTE.Height - 2);
         label4.Font = xbFNote;
         label4.ForeColor = Color.FromArgb(154, 52, 18);
         label4.BackColor = Color.Transparent;
@@ -299,9 +354,9 @@ internal class frmBackup : Form
         if (tabControl1 == null || tabControl1.IsDisposed || !tabControl1.IsHandleCreated) return;
         for (int i = 0; i < 2; i++)
         {
-            Rectangle d = tabControl1.DisplayRectangle;
-            tabControl1.Bounds = new Rectangle(XB_PAGE.X - d.X, XB_PAGE.Y - d.Y,
-                XB_PAGE.Width + (tabControl1.Width - d.Width), XB_PAGE.Height + (tabControl1.Height - d.Height));
+            Rectangle d = tabControl1.DisplayRectangle, page = XbR(XB_PAGE);
+            tabControl1.Bounds = new Rectangle(page.X - d.X, page.Y - d.Y,
+                page.Width + (tabControl1.Width - d.Width), page.Height + (tabControl1.Height - d.Height));
         }
         // show only the page area; the native tab buttons / border are clipped away
         tabControl1.Region = new Region(tabControl1.DisplayRectangle);
@@ -354,23 +409,24 @@ internal class frmBackup : Form
         l.ForeColor = XB_MUTED;
         l.BackColor = Color.Transparent;
         l.TextAlign = ContentAlignment.MiddleLeft;
-        l.SetBounds(x + 2, y, w, 16);
+        l.Bounds = XbR(x + 2, y, w, 16);
     }
 
     private void XbField(TextBox tb, Rectangle box, string cue)
     {
         if (tb == null) return;
+        box = XbR(box);                       // 100% -> device pixels
         tb.BorderStyle = BorderStyle.None;
         tb.BackColor = Color.White;
         tb.ForeColor = XB_TEXT;
         tb.Font = xbFField;
         tb.Tag = box;                         // painted field box (parent coords)
         int h = tb.PreferredHeight;
-        tb.SetBounds(box.X + 30, box.Y + (box.Height - h) / 2, box.Width - 38, h);
-        tb.Enter += delegate { if (tb.Parent != null) tb.Parent.Invalidate(Rectangle.Inflate(box, 3, 3)); };
-        tb.Leave += delegate { if (tb.Parent != null) tb.Parent.Invalidate(Rectangle.Inflate(box, 3, 3)); };
-        tb.MouseEnter += delegate { xbHover[tb] = 1; if (tb.Parent != null) tb.Parent.Invalidate(Rectangle.Inflate(box, 3, 3)); };
-        tb.MouseLeave += delegate { xbHover[tb] = 0; if (tb.Parent != null) tb.Parent.Invalidate(Rectangle.Inflate(box, 3, 3)); };
+        tb.SetBounds(box.X + Xb(30), box.Y + (box.Height - h) / 2, box.Width - Xb(38), h);
+        tb.Enter += delegate { if (tb.Parent != null) tb.Parent.Invalidate(Rectangle.Inflate(box, Xb(3), Xb(3))); };
+        tb.Leave += delegate { if (tb.Parent != null) tb.Parent.Invalidate(Rectangle.Inflate(box, Xb(3), Xb(3))); };
+        tb.MouseEnter += delegate { xbHover[tb] = 1; if (tb.Parent != null) tb.Parent.Invalidate(Rectangle.Inflate(box, Xb(3), Xb(3))); };
+        tb.MouseLeave += delegate { xbHover[tb] = 0; if (tb.Parent != null) tb.Parent.Invalidate(Rectangle.Inflate(box, Xb(3), Xb(3))); };
         EventHandler setCue = delegate
         {
             try { SendMessage(tb.Handle, 0x1501, (IntPtr)1, cue); } catch { }   // EM_SETCUEBANNER
@@ -383,7 +439,7 @@ internal class frmBackup : Form
     {
         if (c == null) return;
         c.AutoSize = false;
-        c.SetBounds(x, y, w, 28);
+        c.Bounds = XbR(x, y, w, 28);
         c.FlatStyle = FlatStyle.Flat;
         c.BackColor = Color.White;
         c.ForeColor = XB_TEXT;
@@ -402,7 +458,7 @@ internal class frmBackup : Form
     private void XbButton(Button b, Rectangle r, string caption, string icon, int kind)
     {
         if (b == null) return;
-        b.Bounds = r;
+        b.Bounds = XbR(r);
         b.Anchor = AnchorStyles.Top | AnchorStyles.Left;
         b.FlatStyle = FlatStyle.Flat;
         b.FlatAppearance.BorderSize = 0;
@@ -435,13 +491,13 @@ internal class frmBackup : Form
         return p;
     }
 
-    private static void XbFill(Graphics g, RectangleF r, float rad, Color fill, Color border)
+    private void XbFill(Graphics g, RectangleF r, float rad, Color fill, Color border)
     {
         if (r.Width < 1 || r.Height < 1) return;
         using (System.Drawing.Drawing2D.GraphicsPath p = XbRound(r, rad))
         {
             using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p);
-            if (border.A > 0) using (Pen pen = new Pen(border, 1F)) g.DrawPath(pen, p);
+            if (border.A > 0) using (Pen pen = new Pen(border, Xbf(1F))) g.DrawPath(pen, p);
         }
     }
 
@@ -461,18 +517,18 @@ internal class frmBackup : Form
             r, XB_ORANGE_D, XB_ORANGE_L, System.Drawing.Drawing2D.LinearGradientMode.Horizontal))
             g.FillRectangle(bg, r);
         using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
-            g.FillRectangle(shine, 0, 0, r.Width, (r.Height - 3) / 2);
+            g.FillRectangle(shine, 0, 0, r.Width, (r.Height - Xb(3)) / 2);
         using (SolidBrush navy = new SolidBrush(XB_NAVY))
-            g.FillRectangle(navy, 0, r.Height - 3, r.Width, 3);
+            g.FillRectangle(navy, 0, r.Height - Xb(3), r.Width, Xb(3));
 
         // badge with a database / backup icon
-        int h = r.Height - 3;
-        Rectangle badge = new Rectangle(14, (h - 28) / 2, 28, 28);
+        int h = r.Height - Xb(3);
+        Rectangle badge = new Rectangle(Xb(14), (h - Xb(28)) / 2, Xb(28), Xb(28));
         using (SolidBrush sh = new SolidBrush(Color.FromArgb(45, 0, 0, 0)))
-            g.FillEllipse(sh, badge.X, badge.Y + 1, badge.Width, badge.Height);
+            g.FillEllipse(sh, badge.X, badge.Y + Xb(1), badge.Width, badge.Height);
         using (SolidBrush wb = new SolidBrush(Color.White))
             g.FillEllipse(wb, badge);
-        XbIcon(g, "database", new Rectangle(badge.X + 7, badge.Y + 6, 14, 16), XB_ORANGE_D);
+        XbIcon(g, "database", new Rectangle(badge.X + Xb(7), badge.Y + Xb(6), Xb(14), Xb(16)), XB_ORANGE_D);
     }
 
 
@@ -568,7 +624,7 @@ internal class frmBackup : Form
             }
             if (Handle == IntPtr.Zero)
             {
-                try { using (Graphics g = Graphics.FromHwnd(owner.Handle)) k = Math.Max(1f, g.DpiX / 96f); }
+                try { k = Math.Max(1f, ((frmBackup)owner).xbK); }   // same scale as the popup itself
                 catch { k = 1f; }
                 size = (int)Math.Ceiling(46f * k);          // 32px disc + hover growth + shadow
                 CreateParams cp = new CreateParams();
@@ -761,39 +817,39 @@ internal class frmBackup : Form
         if (btnClose == null || btnClose.IsDisposed || pnlHeader == null) return;
         // badge centre ~ (W - 19, 19): sits on the header's top-right corner like a patch
         int w = Math.Max(pnlHeader.Width, ClientSize.Width);   // header spans the form; layout may still be suspended
-        btnClose.Location = new Point(Math.Max(0, w - btnClose.Width - 1), 1);
+        btnClose.Location = new Point(Math.Max(0, w - btnClose.Width - Xb(1)), Xb(1));
         btnClose.BringToFront();
     }
 
     // Round red "X" badge (shared look across popups). Background gradient is painted by the caller.
-    private static void XbCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
+    private void XbCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
     {
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         // match the header's top-half shine so no square edge shows around the badge
         if (c.Parent != null)
         {
-            int shineH = (c.Parent.Height - 3) / 2 - c.Top;
+            int shineH = (c.Parent.Height - Xb(3)) / 2 - c.Top;
             if (shineH > 0)
                 using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
                     g.FillRectangle(shine, 0, 0, c.Width, shineH);
         }
-        float d = 30f + (hot && !down ? 2f : 0f);
-        float cx = c.Width / 2f, cy = (c.Height - 2) / 2f + (down ? 1f : 0f);
+        float d = Xbf(30f + (hot && !down ? 2f : 0f));
+        float cx = c.Width / 2f, cy = (c.Height - Xbf(2)) / 2f + (down ? Xbf(1f) : 0f);
         RectangleF o = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
         if (!down)
         {
             using (SolidBrush s1 = new SolidBrush(Color.FromArgb(38, 0, 0, 0)))
-                g.FillEllipse(s1, o.X - 0.5f, o.Y + 1.5f, o.Width + 1f, o.Height + 1f);
+                g.FillEllipse(s1, o.X - Xbf(0.5f), o.Y + Xbf(1.5f), o.Width + Xbf(1f), o.Height + Xbf(1f));
             using (SolidBrush s2 = new SolidBrush(Color.FromArgb(48, 0, 0, 0)))
-                g.FillEllipse(s2, o.X + 0.5f, o.Y + 1.5f, o.Width - 1f, o.Height - 0.5f);
+                g.FillEllipse(s2, o.X + Xbf(0.5f), o.Y + Xbf(1.5f), o.Width - Xbf(1f), o.Height - Xbf(0.5f));
         }
         Color fill = down ? Color.FromArgb(153, 27, 27) : hot ? Color.White : red;
         Color ring = hot && !down ? red : Color.White;
         Color xc = hot && !down ? red : Color.White;
         using (SolidBrush b = new SolidBrush(fill)) g.FillEllipse(b, o);
-        using (Pen p = new Pen(ring, 2f)) g.DrawEllipse(p, RectangleF.Inflate(o, -1f, -1f));
+        using (Pen p = new Pen(ring, Xbf(2f))) g.DrawEllipse(p, RectangleF.Inflate(o, -Xbf(1f), -Xbf(1f)));
         float h = d * 0.19f;
-        using (Pen x = new Pen(xc, 2.6f))
+        using (Pen x = new Pen(xc, Xbf(2.6f)))
         {
             x.StartCap = System.Drawing.Drawing2D.LineCap.Round;
             x.EndCap = System.Drawing.Drawing2D.LineCap.Round;
@@ -804,12 +860,12 @@ internal class frmBackup : Form
 
     private Rectangle XbTabRect(int i)
     {
-        return new Rectangle(14 + i * 128, XB_HEAD + 12, 120, 32);
+        return XbR(14 + i * 128, XB_HEAD + 12, 120, 32);
     }
 
     private Rectangle XbStripRect()
     {
-        return new Rectangle(10, XB_HEAD + 8, XB_W - 20, 42);
+        return XbR(10, XB_HEAD + 8, XB_W - 20, 42);
     }
 
     private void XbFormMouseMove(object sender, MouseEventArgs e)
@@ -853,8 +909,8 @@ internal class frmBackup : Form
             Color tc;
             if (active)
             {
-                XbFill(g, new RectangleF(rf.X, rf.Y + 2, rf.Width, rf.Height), 9, Color.FromArgb(70, 214, 96, 4), Color.Empty);
-                using (System.Drawing.Drawing2D.GraphicsPath p = XbRound(rf, 9))
+                XbFill(g, new RectangleF(rf.X, rf.Y + Xbf(2), rf.Width, rf.Height), Xbf(9), Color.FromArgb(70, 214, 96, 4), Color.Empty);
+                using (System.Drawing.Drawing2D.GraphicsPath p = XbRound(rf, Xbf(9)))
                 using (System.Drawing.Drawing2D.LinearGradientBrush lb = new System.Drawing.Drawing2D.LinearGradientBrush(
                     tr, XB_ORANGE_L, XB_ORANGE_D, System.Drawing.Drawing2D.LinearGradientMode.Vertical))
                     g.FillPath(lb, p);
@@ -862,28 +918,30 @@ internal class frmBackup : Form
             }
             else
             {
-                XbFill(g, rf, 9, hot ? Color.FromArgb(255, 243, 230) : Color.White, hot ? XB_ORANGE : XB_LINE);
+                XbFill(g, rf, Xbf(9), hot ? Color.FromArgb(255, 243, 230) : Color.White, hot ? XB_ORANGE : XB_LINE);
                 tc = hot ? Color.FromArgb(154, 52, 18) : XB_MUTED;
             }
             Size ts = TextRenderer.MeasureText(g, XB_TABS[i], xbFTab, Size.Empty, TextFormatFlags.NoPadding);
-            int gw = 14 + 7 + ts.Width;
+            int gw = Xb(14 + 7) + ts.Width;
             int x = tr.X + (tr.Width - gw) / 2, cy = tr.Y + tr.Height / 2;
-            XbIcon(g, XB_TAB_ICONS[i], new Rectangle(x, cy - 7, 14, 14), active ? Color.White : (hot ? XB_ORANGE_D : XB_ORANGE));
-            TextRenderer.DrawText(g, XB_TABS[i], xbFTab, new Rectangle(x + 21, cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2), tc,
+            XbIcon(g, XB_TAB_ICONS[i], new Rectangle(x, cy - Xb(7), Xb(14), Xb(14)), active ? Color.White : (hot ? XB_ORANGE_D : XB_ORANGE));
+            TextRenderer.DrawText(g, XB_TABS[i], xbFTab, new Rectangle(x + Xb(21), cy - ts.Height / 2 - Xb(1), ts.Width + Xb(4), ts.Height + Xb(2)), tc,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
 
         // white content card behind the tab page
-        XbFill(g, new RectangleF(XB_CARD.X, XB_CARD.Y + 2, XB_CARD.Width - 1, XB_CARD.Height - 1), 12, Color.FromArgb(214, 225, 242), Color.Empty);
-        XbFill(g, new RectangleF(XB_CARD.X, XB_CARD.Y, XB_CARD.Width - 1, XB_CARD.Height - 1), 12, Color.White, XB_LINE);
+        Rectangle card = XbR(XB_CARD), note = XbR(XB_NOTE);
+        XbFill(g, new RectangleF(card.X, card.Y + Xbf(2), card.Width - 1, card.Height - 1), Xbf(12), Color.FromArgb(214, 225, 242), Color.Empty);
+        XbFill(g, new RectangleF(card.X, card.Y, card.Width - 1, card.Height - 1), Xbf(12), Color.White, XB_LINE);
 
         // amber security note
-        XbFill(g, new RectangleF(XB_NOTE.X, XB_NOTE.Y, XB_NOTE.Width - 1, XB_NOTE.Height - 1), 9,
+        XbFill(g, new RectangleF(note.X, note.Y, note.Width - 1, note.Height - 1), Xbf(9),
             Color.FromArgb(255, 247, 230), Color.FromArgb(253, 186, 116));
-        XbIcon(g, "warning", new Rectangle(XB_NOTE.X + 11, XB_NOTE.Y + XB_NOTE.Height / 2 - 8, 16, 15), Color.FromArgb(234, 88, 12));
+        XbIcon(g, "warning", new Rectangle(note.X + Xb(11), note.Y + note.Height / 2 - Xb(8), Xb(16), Xb(15)), Color.FromArgb(234, 88, 12));
 
         using (Pen frame = new Pen(XB_FRAME))
-            g.DrawRectangle(frame, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+            for (int i = 0, fw = Math.Max(1, Xb(1)); i < fw; i++)   // 1px frame at 100%, thicker with the DPI
+                g.DrawRectangle(frame, i, i, ClientSize.Width - 1 - 2 * i, ClientSize.Height - 1 - 2 * i);
     }
 
     private void XbSectionPaint(object sender, PaintEventArgs e)
@@ -899,10 +957,10 @@ internal class frmBackup : Form
         else if (box == groupBox2) { title = "Restore Backup"; sub = "Pick a backup file and enter its password"; }
         else { title = "Delete Data"; sub = "Choose what to remove, or export / import saved tickets"; }
 
-        XbFill(g, new RectangleF(14, 10, 4, 18), 2, XB_ORANGE, Color.Empty);
+        XbFill(g, new RectangleF(Xbf(14), Xbf(10), Xbf(4), Xbf(18)), Xbf(2), XB_ORANGE, Color.Empty);
         Size ts = TextRenderer.MeasureText(g, title, xbFSection, Size.Empty, TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(g, title, xbFSection, new Point(24, 10), XB_TEXT, TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(g, sub, xbFSub, new Rectangle(24 + ts.Width + 10, 10, box.Width - ts.Width - 44, ts.Height + 1),
+        TextRenderer.DrawText(g, title, xbFSection, new Point(Xb(24), Xb(10)), XB_TEXT, TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, sub, xbFSub, new Rectangle(Xb(24 + 10) + ts.Width, Xb(10), box.Width - ts.Width - Xb(44), ts.Height + 1),
             XB_MUTED, TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
 
         // field boxes for the borderless text boxes
@@ -914,12 +972,12 @@ internal class frmBackup : Form
             bool focus = tb.Focused;
             bool hot = XbState(tb) == 1;
             if (focus)
-                XbFill(g, new RectangleF(fr.X - 2, fr.Y - 2, fr.Width + 3, fr.Height + 3), 9, Color.FromArgb(46, XB_BLUE), Color.Empty);
-            XbFill(g, new RectangleF(fr.X, fr.Y, fr.Width - 1, fr.Height - 1), 7,
+                XbFill(g, new RectangleF(fr.X - Xbf(2), fr.Y - Xbf(2), fr.Width + Xbf(3), fr.Height + Xbf(3)), Xbf(9), Color.FromArgb(46, XB_BLUE), Color.Empty);
+            XbFill(g, new RectangleF(fr.X, fr.Y, fr.Width - 1, fr.Height - 1), Xbf(7),
                 tb.Enabled ? Color.White : Color.FromArgb(241, 245, 249),
                 focus ? XB_BLUE : hot ? XB_ORANGE : XB_FIELD);
             bool pwd = tb.UseSystemPasswordChar || tb.PasswordChar != '\0';
-            XbIcon(g, pwd ? "lock" : "file", new Rectangle(fr.X + 10, fr.Y + fr.Height / 2 - 7, 13, 14),
+            XbIcon(g, pwd ? "lock" : "file", new Rectangle(fr.X + Xb(10), fr.Y + fr.Height / 2 - Xb(7), Xb(13), Xb(14)),
                 focus ? XB_BLUE : XB_ORANGE);
         }
     }
@@ -946,36 +1004,36 @@ internal class frmBackup : Form
                    : st == 2 ? Color.FromArgb(255, 237, 213)
                    : st == 1 ? Color.FromArgb(255, 247, 237) : Color.White;
         Color line = !en ? XB_LINE : on ? accent : st >= 1 ? XbMix(accent, Color.White, 0.3f) : XB_FIELD;
-        RectangleF r = new RectangleF(0.5f, 0.5f, c.Width - 2, c.Height - 2);
+        RectangleF r = new RectangleF(0.5f, 0.5f, c.Width - Xbf(2), c.Height - Xbf(2));
         XbFill(g, r, r.Height / 2, fill, line);
 
         // check box / radio dot
-        float s = 16, bx = 8, by = (c.Height - s) / 2f;
+        float s = Xbf(16), bx = Xbf(8), by = (c.Height - s) / 2f;
         RectangleF mark = new RectangleF(bx, by, s, s);
         Color mFill = on ? (en ? accent : Color.FromArgb(148, 163, 184)) : Color.White;
         Color mLine = on ? mFill : (en ? Color.FromArgb(148, 163, 184) : XB_LINE);
         if (radio)
         {
             using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b, mark);
-            using (Pen p = new Pen(mLine, on ? 1.8F : 1.4F)) g.DrawEllipse(p, mark);
-            if (on) using (SolidBrush b = new SolidBrush(mFill)) g.FillEllipse(b, RectangleF.Inflate(mark, -4, -4));
+            using (Pen p = new Pen(mLine, Xbf(on ? 1.8F : 1.4F))) g.DrawEllipse(p, mark);
+            if (on) using (SolidBrush b = new SolidBrush(mFill)) g.FillEllipse(b, RectangleF.Inflate(mark, -Xbf(4), -Xbf(4)));
         }
         else
         {
-            XbFill(g, mark, 4, mFill, mLine);
+            XbFill(g, mark, Xbf(4), mFill, mLine);
             if (on)
-                using (Pen t = new Pen(Color.White, 2F))
+                using (Pen t = new Pen(Color.White, Xbf(2F)))
                 {
                     t.StartCap = System.Drawing.Drawing2D.LineCap.Round;
                     t.EndCap = System.Drawing.Drawing2D.LineCap.Round;
-                    g.DrawLines(t, new[] { new PointF(bx + 4, by + 8.5f), new PointF(bx + 7, by + 11.5f), new PointF(bx + 12.5f, by + 5) });
+                    g.DrawLines(t, new[] { new PointF(bx + Xbf(4), by + Xbf(8.5f)), new PointF(bx + Xbf(7), by + Xbf(11.5f)), new PointF(bx + Xbf(12.5f), by + Xbf(5)) });
                 }
         }
 
         Color tc = !en ? Color.FromArgb(148, 163, 184)
                  : on ? (danger ? Color.FromArgb(153, 27, 27) : Color.FromArgb(154, 52, 18))
                  : XB_TEXT;
-        TextRenderer.DrawText(g, c.Text.Trim(), xbFChip, new Rectangle((int)(bx + s + 7), 0, c.Width - (int)(bx + s + 7) - 8, c.Height), tc,
+        TextRenderer.DrawText(g, c.Text.Trim(), xbFChip, new Rectangle((int)(bx + s + Xbf(7)), 0, c.Width - (int)(bx + s + Xbf(7)) - Xb(8), c.Height), tc,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
     }
@@ -994,14 +1052,14 @@ internal class frmBackup : Form
 
         int st = XbState(b);
         bool en = b.Enabled;
-        RectangleF r = new RectangleF(0.5f, st == 2 ? 1.5f : 0.5f, b.Width - 2, b.Height - 3);
+        RectangleF r = new RectangleF(0.5f, st == 2 ? 0.5f + Xbf(1f) : 0.5f, b.Width - Xbf(2), b.Height - Xbf(3));
         Color fg;
 
         if (kind == 0)
         {
             Color fill = st == 2 ? Color.FromArgb(255, 237, 213) : st == 1 ? Color.FromArgb(255, 247, 237) : Color.White;
-            if (st != 2 && en) XbFill(g, new RectangleF(r.X, r.Y + 1.5f, r.Width, r.Height), 8, Color.FromArgb(34, 30, 64, 120), Color.Empty);
-            XbFill(g, r, 8, fill, st == 0 ? XB_FIELD : XB_ORANGE);
+            if (st != 2 && en) XbFill(g, new RectangleF(r.X, r.Y + Xbf(1.5f), r.Width, r.Height), Xbf(8), Color.FromArgb(34, 30, 64, 120), Color.Empty);
+            XbFill(g, r, Xbf(8), fill, st == 0 ? XB_FIELD : XB_ORANGE);
             fg = en ? (st == 0 ? XB_TEXT : Color.FromArgb(154, 52, 18)) : Color.FromArgb(148, 163, 184);
         }
         else
@@ -1012,9 +1070,9 @@ internal class frmBackup : Form
             if (st == 2) { top = XbMix(top, Color.Black, 0.12f); bot = XbMix(bot, Color.Black, 0.15f); }
             if (!en) { top = XbMix(top, Color.White, 0.55f); bot = XbMix(bot, Color.White, 0.55f); }
             if (st != 2 && en)
-                XbFill(g, new RectangleF(r.X, r.Y + 2, r.Width, r.Height), 8,
+                XbFill(g, new RectangleF(r.X, r.Y + Xbf(2), r.Width, r.Height), Xbf(8),
                     Color.FromArgb(st == 1 ? 90 : 55, kind == 2 ? Color.FromArgb(185, 28, 28) : XB_ORANGE_D), Color.Empty);
-            using (System.Drawing.Drawing2D.GraphicsPath p = XbRound(r, 8))
+            using (System.Drawing.Drawing2D.GraphicsPath p = XbRound(r, Xbf(8)))
             using (System.Drawing.Drawing2D.LinearGradientBrush lb = new System.Drawing.Drawing2D.LinearGradientBrush(
                 r, top, bot, System.Drawing.Drawing2D.LinearGradientMode.Vertical))
                 g.FillPath(lb, p);
@@ -1022,19 +1080,19 @@ internal class frmBackup : Form
         }
 
         Size ts = TextRenderer.MeasureText(g, caption, xbFBtn, Size.Empty, TextFormatFlags.NoPadding);
-        int gw = 15 + 7 + ts.Width;
+        int gw = Xb(15 + 7) + ts.Width;
         int x = (int)(r.X + (r.Width - gw) / 2), cy = (int)(r.Y + r.Height / 2);
-        XbIcon(g, icon, new Rectangle(x, cy - 7, 15, 15), kind == 0 ? (en ? XB_ORANGE_D : fg) : fg);
-        TextRenderer.DrawText(g, caption, xbFBtn, new Rectangle(x + 22, cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2), fg,
+        XbIcon(g, icon, new Rectangle(x, cy - Xb(7), Xb(15), Xb(15)), kind == 0 ? (en ? XB_ORANGE_D : fg) : fg);
+        TextRenderer.DrawText(g, caption, xbFBtn, new Rectangle(x + Xb(22), cy - ts.Height / 2 - Xb(1), ts.Width + Xb(4), ts.Height + Xb(2)), fg,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
-    private static void XbIcon(Graphics g, string kind, Rectangle r, Color c)
+    private void XbIcon(Graphics g, string kind, Rectangle r, Color c)
     {
         System.Drawing.Drawing2D.SmoothingMode old = g.SmoothingMode;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         float x = r.X, y = r.Y, w = r.Width, h = r.Height;
-        using (Pen p = new Pen(c, 1.6F))
+        using (Pen p = new Pen(c, Xbf(1.6F)))
         using (SolidBrush b = new SolidBrush(c))
         {
             p.StartCap = System.Drawing.Drawing2D.LineCap.Round;
@@ -1058,7 +1116,7 @@ internal class frmBackup : Form
                     g.DrawLine(p, x, y + h * 0.2f, x + w, y + h * 0.2f);
                     g.DrawLine(p, x + w * 0.35f, y, x + w * 0.65f, y);
                     g.DrawPolygon(p, new[] { new PointF(x + w * 0.14f, y + h * 0.3f), new PointF(x + w * 0.86f, y + h * 0.3f), new PointF(x + w * 0.76f, y + h), new PointF(x + w * 0.24f, y + h) });
-                    using (Pen t = new Pen(c, 1.1F))
+                    using (Pen t = new Pen(c, Xbf(1.1F)))
                     {
                         g.DrawLine(t, x + w * 0.42f, y + h * 0.45f, x + w * 0.42f, y + h * 0.85f);
                         g.DrawLine(t, x + w * 0.58f, y + h * 0.45f, x + w * 0.58f, y + h * 0.85f);
@@ -1068,11 +1126,11 @@ internal class frmBackup : Form
                     g.DrawLines(p, new[] { new PointF(x, y + h * 0.15f), new PointF(x + w * 0.38f, y + h * 0.15f), new PointF(x + w * 0.5f, y + h * 0.3f), new PointF(x + w, y + h * 0.3f), new PointF(x + w, y + h * 0.92f), new PointF(x, y + h * 0.92f), new PointF(x, y + h * 0.15f) });
                     break;
                 case "lock":
-                    using (System.Drawing.Drawing2D.GraphicsPath lp = XbRound(new RectangleF(x, y + h * 0.42f, w, h * 0.58f), 2))
+                    using (System.Drawing.Drawing2D.GraphicsPath lp = XbRound(new RectangleF(x, y + h * 0.42f, w, h * 0.58f), Xbf(2)))
                         g.FillPath(b, lp);
                     g.DrawArc(p, x + w * 0.2f, y, w * 0.6f, h * 0.8f, 180, 180);
                     using (SolidBrush wb = new SolidBrush(Color.White))
-                        g.FillEllipse(wb, x + w / 2 - 1.5f, y + h * 0.6f, 3, 3);
+                        g.FillEllipse(wb, x + w / 2 - Xbf(1.5f), y + h * 0.6f, Xbf(3), Xbf(3));
                     break;
                 case "file":
                     g.DrawLines(p, new[] { new PointF(x + w * 0.15f, y), new PointF(x + w * 0.62f, y), new PointF(x + w * 0.88f, y + h * 0.26f), new PointF(x + w * 0.88f, y + h), new PointF(x + w * 0.15f, y + h), new PointF(x + w * 0.15f, y) });
@@ -1092,14 +1150,14 @@ internal class frmBackup : Form
                         tp.AddPolygon(new[] { new PointF(x + w / 2, y), new PointF(x + w, y + h), new PointF(x, y + h) });
                         g.FillPath(b, tp);
                     }
-                    using (Pen wp = new Pen(Color.White, 1.8F))
+                    using (Pen wp = new Pen(Color.White, Xbf(1.8F)))
                     {
                         wp.StartCap = System.Drawing.Drawing2D.LineCap.Round;
                         wp.EndCap = System.Drawing.Drawing2D.LineCap.Round;
                         g.DrawLine(wp, x + w / 2, y + h * 0.38f, x + w / 2, y + h * 0.66f);
                     }
                     using (SolidBrush wb = new SolidBrush(Color.White))
-                        g.FillEllipse(wb, x + w / 2 - 1.1f, y + h * 0.76f, 2.2f, 2.2f);
+                        g.FillEllipse(wb, x + w / 2 - Xbf(1.1f), y + h * 0.76f, Xbf(2.2f), Xbf(2.2f));
                     break;
             }
         }

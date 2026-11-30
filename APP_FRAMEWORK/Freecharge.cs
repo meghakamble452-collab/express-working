@@ -1663,20 +1663,73 @@ public class Freecharge : Form
     private static readonly Color FX_FRAME = Color.FromArgb(178, 196, 226);
     private static readonly Color FX_RED = Color.FromArgb(220, 38, 38);
 
+    // All pixel numbers in this theme are 100% (96 DPI) values; they go through Fx()/Fxf()/FxR() below.
     private const int FX_W = 720, FX_HEAD = 42, FX_M = 14;
+    private const int FX_BASE_H_MAX = 586;   // tallest client height at 100% (SMS step + error banner shown)
     private static readonly Rectangle FX_LEFT = new Rectangle(14, 56, 340, 220);
     private static readonly Rectangle FX_RIGHT = new Rectangle(366, 56, 340, 220);
     private static readonly Rectangle FX_MOBILE_BOX = new Rectangle(28, 166, 312, 38);
     private static readonly Rectangle FX_LIST_BOX = new Rectangle(380, 92, 312, 118);
     private Rectangle fxSmsCard = Rectangle.Empty, fxSmsBox = Rectangle.Empty, fxQrBox = Rectangle.Empty, fxErr = Rectangle.Empty;
 
-    private readonly Font fxFTitle = new Font("Segoe UI Semibold", 11F);
-    private readonly Font fxFCard = new Font("Segoe UI", 8.25F, FontStyle.Bold);
-    private readonly Font fxFCaption = new Font("Segoe UI Semibold", 8.75F);
-    private readonly Font fxFBody = new Font("Segoe UI", 9F);
-    private readonly Font fxFField = new Font("Segoe UI", 11F);
-    private readonly Font fxFBtn = new Font("Segoe UI Semibold", 9.75F);
-    private readonly Font fxFSmall = new Font("Segoe UI", 8F);
+    private Font fxFTitle = new Font("Segoe UI Semibold", 11F);
+    private Font fxFCard = new Font("Segoe UI", 8.25F, FontStyle.Bold);
+    private Font fxFCaption = new Font("Segoe UI Semibold", 8.75F);
+    private Font fxFBody = new Font("Segoe UI", 9F);
+    private Font fxFField = new Font("Segoe UI", 11F);
+    private Font fxFBtn = new Font("Segoe UI Semibold", 9.75F);
+    private Font fxFSmall = new Font("Segoe UI", 8F);
+
+    // ---- DPI: one scale factor for the whole theme (layout + painting) ----
+    // The app is system-DPI aware, so Windows does not stretch this form: fxK = DeviceDpi / 96,
+    // capped (never below 1) so the tallest state of the popup fits the screen's working area. Fonts are
+    // point sizes and already follow the DPI; they are only re-made when that cap makes fxK smaller.
+    private float fxK = 1f;
+
+    private int Fx(float v) { return (int)Math.Round(v * fxK); }
+
+    private float Fxf(float v) { return v * fxK; }
+
+    // scales the edges (not the width) so right / bottom edges that line up at 100% still line up
+    private Rectangle FxR(int x, int y, int w, int h)
+    {
+        int l = Fx(x), t = Fx(y);
+        return new Rectangle(l, t, Fx(x + w) - l, Fx(y + h) - t);
+    }
+
+    private Rectangle FxR(Rectangle r) { return FxR(r.X, r.Y, r.Width, r.Height); }
+
+    private void FxInitScale()
+    {
+        float dpi = DeviceDpi / 96f;
+        float fit = dpi;
+        try
+        {
+            Rectangle wa = Screen.FromPoint(Control.MousePosition).WorkingArea;
+            fit = Math.Min(wa.Width / (FX_W + 24f), wa.Height / (FX_BASE_H_MAX + 20f));   // + room for the close sticker
+        }
+        catch { }
+        fxK = Math.Min(dpi, Math.Max(1f, fit));
+
+        float screenDpi = DeviceDpi;
+        try { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) screenDpi = g.DpiY; } catch { }
+        float fk = fxK * 96f / screenDpi;   // 1 unless the fit cap shrank the popup
+        if (Math.Abs(fk - 1f) < 0.01f) return;
+        fxFTitle = FxReFont(fxFTitle, fk);
+        fxFCard = FxReFont(fxFCard, fk);
+        fxFCaption = FxReFont(fxFCaption, fk);
+        fxFBody = FxReFont(fxFBody, fk);
+        fxFField = FxReFont(fxFField, fk);
+        fxFBtn = FxReFont(fxFBtn, fk);
+        fxFSmall = FxReFont(fxFSmall, fk);
+    }
+
+    private static Font FxReFont(Font f, float fk)
+    {
+        Font n = new Font(f.FontFamily, f.Size * fk, f.Style, f.Unit);
+        f.Dispose();
+        return n;
+    }
 
     private readonly Dictionary<Control, int> fxState = new Dictionary<Control, int>();
     private Label fxCue;
@@ -1686,20 +1739,21 @@ public class Freecharge : Form
     private void ApplyByteNovaLatestTheme()
     {
         SuspendLayout();
+        FxInitScale();
 
         BackColor = FX_BG;
         ForeColor = FX_TEXT;
         FormBorderStyle = FormBorderStyle.None;
         DoubleBuffered = true;
-        ClientSize = new Size(FX_W, 290);
+        ClientSize = new Size(Fx(FX_W), Fx(290));
 
         // ---- header ribbon ----
         if (pnlHeader != null)
         {
             pnlHeader.Dock = DockStyle.Top;
-            pnlHeader.Height = FX_HEAD;
+            pnlHeader.Height = Fx(FX_HEAD);
             pnlHeader.BackColor = FX_HEAD_L;
-            pnlHeader.Padding = new Padding(48, 0, 48, 3);
+            pnlHeader.Padding = new Padding(Fx(48), 0, Fx(48), Fx(3));
             FxBuffer(pnlHeader);
             pnlHeader.Paint -= ByteNovaFreechargeHeaderPaint;
             pnlHeader.Paint += ByteNovaFreechargeHeaderPaint;
@@ -1728,7 +1782,7 @@ public class Freecharge : Form
             bunifuImageButton1.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             bunifuImageButton1.Visible = true;
             bunifuImageButton1.Zoom = 0;
-            bunifuImageButton1.Size = new Size(36, 37);   // round corner badge (30px circle + hover growth + shadow)
+            bunifuImageButton1.Size = new Size(Fx(36), Fx(37));   // round corner badge (30px circle + hover growth + shadow)
             bunifuImageButton1.BackColor = Color.Transparent;
             bunifuImageButton1.BackgroundImage = null;
             bunifuImageButton1.Cursor = Cursors.Hand;
@@ -1752,7 +1806,7 @@ public class Freecharge : Form
         if (checkBox1 != null)
         {
             checkBox1.AutoSize = false;
-            checkBox1.SetBounds(FX_LEFT.X + 14, FX_LEFT.Y + 36, FX_LEFT.Width - 28, 40);
+            checkBox1.Bounds = FxR(FX_LEFT.X + 14, FX_LEFT.Y + 36, FX_LEFT.Width - 28, 40);
             checkBox1.BackColor = Color.White;
             checkBox1.ForeColor = FX_TEXT;
             checkBox1.Font = fxFCaption;
@@ -1765,7 +1819,7 @@ public class Freecharge : Form
         if (label3 != null)
         {
             label3.AutoSize = false;
-            label3.SetBounds(FX_MOBILE_BOX.X, FX_MOBILE_BOX.Y - 24, FX_MOBILE_BOX.Width, 20);
+            label3.Bounds = FxR(FX_MOBILE_BOX.X, FX_MOBILE_BOX.Y - 24, FX_MOBILE_BOX.Width, 20);
             label3.Text = "Enter Mobile Number";
             label3.Font = fxFCaption;
             label3.ForeColor = FX_MUTED;
@@ -1779,10 +1833,10 @@ public class Freecharge : Form
             mobilenumber.ForeColor = FX_TEXT;
             mobilenumber.Font = fxFField;
             int th = mobilenumber.PreferredHeight;
-            mobilenumber.SetBounds(FX_MOBILE_BOX.X + 38, FX_MOBILE_BOX.Y + (FX_MOBILE_BOX.Height - th) / 2,
-                FX_MOBILE_BOX.Width - 50, th);
-            mobilenumber.GotFocus += delegate { Invalidate(Rectangle.Inflate(FX_MOBILE_BOX, 4, 4)); };
-            mobilenumber.LostFocus += delegate { Invalidate(Rectangle.Inflate(FX_MOBILE_BOX, 4, 4)); };
+            Rectangle mb = FxR(FX_MOBILE_BOX);
+            mobilenumber.SetBounds(mb.X + Fx(38), mb.Y + (mb.Height - th) / 2, mb.Width - Fx(50), th);
+            mobilenumber.GotFocus += delegate { Invalidate(Rectangle.Inflate(FxR(FX_MOBILE_BOX), Fx(4), Fx(4))); };
+            mobilenumber.LostFocus += delegate { Invalidate(Rectangle.Inflate(FxR(FX_MOBILE_BOX), Fx(4), Fx(4))); };
 
             fxCue = new Label();
             fxCue.AutoSize = false;
@@ -1801,7 +1855,7 @@ public class Freecharge : Form
             mobilenumber.LostFocus += delegate { FxSyncCue(); };
             FxSyncCue();
         }
-        FxButton(button1, new Rectangle(FX_LEFT.X + 14, FX_LEFT.Bottom - 54, FX_LEFT.Width - 28, 40));
+        FxButton(button1, FxR(FX_LEFT.X + 14, FX_LEFT.Bottom - 54, FX_LEFT.Width - 28, 40));
 
         // ---- right card : bypassed UPI ----
         if (label4 != null) label4.Visible = false;          // caption is painted on the card
@@ -1812,9 +1866,9 @@ public class Freecharge : Form
             listBox1.ForeColor = FX_TEXT;
             listBox1.Font = fxFBody;
             listBox1.DrawMode = DrawMode.OwnerDrawFixed;
-            listBox1.ItemHeight = 28;
+            listBox1.ItemHeight = Fx(28);
             listBox1.IntegralHeight = false;
-            listBox1.SetBounds(FX_LIST_BOX.X + 2, FX_LIST_BOX.Y + 2, FX_LIST_BOX.Width - 4, FX_LIST_BOX.Height - 4);
+            listBox1.Bounds = FxR(FX_LIST_BOX.X + 2, FX_LIST_BOX.Y + 2, FX_LIST_BOX.Width - 4, FX_LIST_BOX.Height - 4);
             listBox1.DrawItem -= FxListDraw;
             listBox1.DrawItem += FxListDraw;
             listBox1.MouseMove += FxListMove;
@@ -1822,8 +1876,8 @@ public class Freecharge : Form
             listBox1.SelectedIndexChanged += delegate { listBox1.Invalidate(); };
             listBox1.Cursor = Cursors.Hand;
         }
-        FxButton(button2, new Rectangle(FX_RIGHT.X + 14, FX_RIGHT.Bottom - 54, 190, 40));
-        FxButton(button3, new Rectangle(FX_RIGHT.X + 14 + 190 + 10, FX_RIGHT.Bottom - 54, FX_RIGHT.Width - 28 - 200, 40));
+        FxButton(button2, FxR(FX_RIGHT.X + 14, FX_RIGHT.Bottom - 54, 190, 40));
+        FxButton(button3, FxR(FX_RIGHT.X + 14 + 190 + 10, FX_RIGHT.Bottom - 54, FX_RIGHT.Width - 28 - 200, 40));
 
         // ---- SMS step (shown by the logic after Start) ----
         if (txtSms != null)
@@ -1879,21 +1933,24 @@ public class Freecharge : Form
         fxLayingOut = true;
         try
         {
-            int y = FX_LEFT.Bottom + 12;
+            int y = FX_LEFT.Bottom + 12;   // 100% units; scaled with FxR / Fx when applied
             bool sms = FxWants(txtSms) || FxWants(pictureBox1);
             if (sms)
             {
-                fxSmsCard = new Rectangle(FX_M, y, FX_W - FX_M * 2, 236);
-                int top = fxSmsCard.Y + 36;
-                fxSmsBox = new Rectangle(fxSmsCard.X + 14, top, 300, 132);
-                if (txtSms != null) txtSms.SetBounds(fxSmsBox.X + 8, fxSmsBox.Y + 6, fxSmsBox.Width - 12, fxSmsBox.Height - 12);
-                if (btnCopy != null) btnCopy.SetBounds(fxSmsBox.X, fxSmsBox.Bottom + 12, 145, 40);
-                if (btnNext != null) btnNext.SetBounds(fxSmsBox.Right - 145, fxSmsBox.Bottom + 12, 145, 40);
-                fxQrBox = new Rectangle(fxSmsBox.Right + 16, top, 184, 184);
-                if (pictureBox1 != null) pictureBox1.SetBounds(fxQrBox.X + 6, fxQrBox.Y + 6, fxQrBox.Width - 12, fxQrBox.Height - 12);
+                Rectangle card = new Rectangle(FX_M, y, FX_W - FX_M * 2, 236);
+                int top = card.Y + 36;
+                Rectangle box = new Rectangle(card.X + 14, top, 300, 132);
+                if (txtSms != null) txtSms.Bounds = FxR(box.X + 8, box.Y + 6, box.Width - 12, box.Height - 12);
+                if (btnCopy != null) btnCopy.Bounds = FxR(box.X, box.Bottom + 12, 145, 40);
+                if (btnNext != null) btnNext.Bounds = FxR(box.Right - 145, box.Bottom + 12, 145, 40);
+                Rectangle qr = new Rectangle(box.Right + 16, top, 184, 184);
+                if (pictureBox1 != null) pictureBox1.Bounds = FxR(qr.X + 6, qr.Y + 6, qr.Width - 12, qr.Height - 12);
                 if (label1 != null)
-                    label1.SetBounds(fxQrBox.Right + 16, top, fxSmsCard.Right - 14 - (fxQrBox.Right + 16), 184);
-                y = fxSmsCard.Bottom + 12;
+                    label1.Bounds = FxR(qr.Right + 16, top, card.Right - 14 - (qr.Right + 16), 184);
+                fxSmsCard = FxR(card);
+                fxSmsBox = FxR(box);
+                fxQrBox = FxR(qr);
+                y = card.Bottom + 12;
             }
             else
             {
@@ -1903,18 +1960,28 @@ public class Freecharge : Form
             bool err = FxWants(label2) && label2 != null && !string.IsNullOrEmpty(label2.Text);
             if (err)
             {
-                fxErr = new Rectangle(FX_M, y, FX_W - FX_M * 2, 36);
-                label2.SetBounds(fxErr.X + 36, fxErr.Y + 4, fxErr.Width - 46, fxErr.Height - 8);
-                y = fxErr.Bottom + 12;
+                Rectangle er = new Rectangle(FX_M, y, FX_W - FX_M * 2, 36);
+                label2.Bounds = FxR(er.X + 36, er.Y + 4, er.Width - 46, er.Height - 8);
+                fxErr = FxR(er);
+                y = er.Bottom + 12;
             }
             else
             {
                 fxErr = Rectangle.Empty;
-                if (label2 != null) label2.SetBounds(FX_M + 36, -200, 10, 10);   // parked while hidden
+                if (label2 != null) label2.SetBounds(Fx(FX_M + 36), Fx(-200), Fx(10), Fx(10));   // parked while hidden
             }
 
-            int h = Math.Max(y + 2, FX_LEFT.Bottom + 14);
-            if (ClientSize.Height != h || ClientSize.Width != FX_W) ClientSize = new Size(FX_W, h);
+            int h = Fx(Math.Max(y + 2, FX_LEFT.Bottom + 14)), w = Fx(FX_W);
+            if (ClientSize.Height != h || ClientSize.Width != w)
+            {
+                ClientSize = new Size(w, h);
+                // the SMS step makes the popup taller after it is shown: keep it inside the screen
+                if (Visible && WindowState == FormWindowState.Normal)
+                {
+                    Rectangle wa = Screen.FromControl(this).WorkingArea;
+                    if (Bottom > wa.Bottom) Top = Math.Max(wa.Top, wa.Bottom - Height);
+                }
+            }
             Invalidate();
         }
         finally { fxLayingOut = false; }
@@ -1957,39 +2024,39 @@ public class Freecharge : Form
     {
         if (bunifuImageButton1 == null || bunifuImageButton1.IsDisposed || pnlHeader == null) return;
         // badge centre ~ (W - 19, 19): sits on the header's top-right corner like a patch
-        bunifuImageButton1.Location = new Point(Math.Max(0, pnlHeader.Width - bunifuImageButton1.Width - 1), 1);
+        bunifuImageButton1.Location = new Point(Math.Max(0, pnlHeader.Width - bunifuImageButton1.Width - Fx(1)), Fx(1));
         bunifuImageButton1.BringToFront();
     }
 
     // Round red "X" badge (shared look across popups). Background gradient is painted by the caller.
-    private static void FxCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
+    private void FxCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         // match the header's top-half shine so no square edge shows around the badge
         if (c.Parent != null)
         {
-            int shineH = (c.Parent.Height - 3) / 2 - c.Top;
+            int shineH = (c.Parent.Height - Fx(3)) / 2 - c.Top;
             if (shineH > 0)
                 using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
                     g.FillRectangle(shine, 0, 0, c.Width, shineH);
         }
-        float d = 30f + (hot && !down ? 2f : 0f);
-        float cx = c.Width / 2f, cy = (c.Height - 2) / 2f + (down ? 1f : 0f);
+        float d = Fxf(30f + (hot && !down ? 2f : 0f));
+        float cx = c.Width / 2f, cy = (c.Height - Fxf(2)) / 2f + (down ? Fxf(1f) : 0f);
         RectangleF o = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
         if (!down)
         {
             using (SolidBrush s1 = new SolidBrush(Color.FromArgb(38, 0, 0, 0)))
-                g.FillEllipse(s1, o.X - 0.5f, o.Y + 1.5f, o.Width + 1f, o.Height + 1f);
+                g.FillEllipse(s1, o.X - Fxf(0.5f), o.Y + Fxf(1.5f), o.Width + Fxf(1f), o.Height + Fxf(1f));
             using (SolidBrush s2 = new SolidBrush(Color.FromArgb(48, 0, 0, 0)))
-                g.FillEllipse(s2, o.X + 0.5f, o.Y + 1.5f, o.Width - 1f, o.Height - 0.5f);
+                g.FillEllipse(s2, o.X + Fxf(0.5f), o.Y + Fxf(1.5f), o.Width - Fxf(1f), o.Height - Fxf(0.5f));
         }
         Color fill = down ? Color.FromArgb(153, 27, 27) : hot ? Color.White : red;
         Color ring = hot && !down ? red : Color.White;
         Color xc = hot && !down ? red : Color.White;
         using (SolidBrush b = new SolidBrush(fill)) g.FillEllipse(b, o);
-        using (Pen p = new Pen(ring, 2f)) g.DrawEllipse(p, RectangleF.Inflate(o, -1f, -1f));
+        using (Pen p = new Pen(ring, Fxf(2f))) g.DrawEllipse(p, RectangleF.Inflate(o, -Fxf(1f), -Fxf(1f)));
         float h = d * 0.19f;
-        using (Pen x = new Pen(xc, 2.6f))
+        using (Pen x = new Pen(xc, Fxf(2.6f)))
         {
             x.StartCap = LineCap.Round; x.EndCap = LineCap.Round;
             g.DrawLine(x, cx - h, cy - h, cx + h, cy + h);
@@ -2051,13 +2118,13 @@ public class Freecharge : Form
         return p;
     }
 
-    private static void FxFill(Graphics g, RectangleF r, float rad, Color fill, Color border)
+    private void FxFill(Graphics g, RectangleF r, float rad, Color fill, Color border)
     {
         if (r.Width < 1 || r.Height < 1) return;
         using (GraphicsPath p = FxRound(r, rad))
         {
             using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p);
-            if (border.A > 0) using (Pen pen = new Pen(border, 1F)) g.DrawPath(pen, p);
+            if (border.A > 0) using (Pen pen = new Pen(border, Fxf(1F))) g.DrawPath(pen, p);
         }
     }
 
@@ -2071,17 +2138,17 @@ public class Freecharge : Form
 
     private void FxCard(Graphics g, Rectangle r, string title, string icon, string badge)
     {
-        FxFill(g, new RectangleF(r.X, r.Y + 2, r.Width - 1, r.Height - 1), 12, Color.FromArgb(214, 225, 242), Color.Empty);
-        FxFill(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), 12, Color.White, FX_LINE);
-        FxFill(g, new RectangleF(r.X + 1, r.Y + 12, 3.5f, 18), 1.7f, FX_ORANGE, Color.Empty);
-        FxIcon(g, icon, new Rectangle(r.X + 14, r.Y + 14, 14, 14), FX_ORANGE);
-        TextRenderer.DrawText(g, title, fxFCard, new Point(r.X + 34, r.Y + 13), FX_NAVY, TextFormatFlags.NoPadding);
+        FxFill(g, new RectangleF(r.X, r.Y + Fxf(2), r.Width - 1, r.Height - 1), Fxf(12), Color.FromArgb(214, 225, 242), Color.Empty);
+        FxFill(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Fxf(12), Color.White, FX_LINE);
+        FxFill(g, new RectangleF(r.X + Fxf(1), r.Y + Fxf(12), Fxf(3.5f), Fxf(18)), Fxf(1.7f), FX_ORANGE, Color.Empty);
+        FxIcon(g, icon, new Rectangle(r.X + Fx(14), r.Y + Fx(14), Fx(14), Fx(14)), FX_ORANGE);
+        TextRenderer.DrawText(g, title, fxFCard, new Point(r.X + Fx(34), r.Y + Fx(13)), FX_NAVY, TextFormatFlags.NoPadding);
         if (!string.IsNullOrEmpty(badge))
         {
             Size ts = TextRenderer.MeasureText(g, title, fxFCard, Size.Empty, TextFormatFlags.NoPadding);
             Size bs = TextRenderer.MeasureText(g, badge, fxFSmall, Size.Empty, TextFormatFlags.NoPadding);
-            Rectangle br = new Rectangle(r.X + 34 + ts.Width + 8, r.Y + 11, bs.Width + 14, 18);
-            FxFill(g, br, 9, Color.FromArgb(255, 237, 213), Color.Empty);
+            Rectangle br = new Rectangle(r.X + Fx(34) + ts.Width + Fx(8), r.Y + Fx(11), bs.Width + Fx(14), Fx(18));
+            FxFill(g, br, Fxf(9), Color.FromArgb(255, 237, 213), Color.Empty);
             TextRenderer.DrawText(g, badge, fxFSmall, br, Color.FromArgb(194, 65, 12),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
         }
@@ -2094,42 +2161,44 @@ public class Freecharge : Form
         g.Clear(FX_BG);
 
         // registration card
-        FxCard(g, FX_LEFT, "REGISTRATION", "user", null);
+        FxCard(g, FxR(FX_LEFT), "REGISTRATION", "user", null);
+        Rectangle mb = FxR(FX_MOBILE_BOX), lbx = FxR(FX_LIST_BOX);
         bool focus = mobilenumber != null && mobilenumber.Focused;
         if (focus)
-            FxFill(g, RectangleF.Inflate(FX_MOBILE_BOX, 2, 2), 10, Color.FromArgb(46, FX_BLUE), Color.Empty);
-        FxFill(g, new RectangleF(FX_MOBILE_BOX.X, FX_MOBILE_BOX.Y, FX_MOBILE_BOX.Width - 1, FX_MOBILE_BOX.Height - 1), 8,
+            FxFill(g, RectangleF.Inflate(mb, Fxf(2), Fxf(2)), Fxf(10), Color.FromArgb(46, FX_BLUE), Color.Empty);
+        FxFill(g, new RectangleF(mb.X, mb.Y, mb.Width - 1, mb.Height - 1), Fxf(8),
             Color.White, focus ? FX_BLUE : FX_FIELD);
-        FxIcon(g, "phone", new Rectangle(FX_MOBILE_BOX.X + 13, FX_MOBILE_BOX.Y + 11, 12, 16), focus ? FX_BLUE : FX_ORANGE);
-        using (Pen sep = new Pen(Color.FromArgb(232, 237, 245)))
-            g.DrawLine(sep, FX_MOBILE_BOX.X + 32, FX_MOBILE_BOX.Y + 8, FX_MOBILE_BOX.X + 32, FX_MOBILE_BOX.Bottom - 9);
+        FxIcon(g, "phone", new Rectangle(mb.X + Fx(13), mb.Y + Fx(11), Fx(12), Fx(16)), focus ? FX_BLUE : FX_ORANGE);
+        using (Pen sep = new Pen(Color.FromArgb(232, 237, 245), Fxf(1)))
+            g.DrawLine(sep, mb.X + Fx(32), mb.Y + Fx(8), mb.X + Fx(32), mb.Bottom - Fx(9));
 
         // bypassed UPI card
         int count = listBox1 != null ? listBox1.Items.Count : 0;
-        FxCard(g, FX_RIGHT, "BYPASSED UPI", "upi", count + (count == 1 ? " ID" : " IDs"));
-        FxFill(g, new RectangleF(FX_LIST_BOX.X, FX_LIST_BOX.Y, FX_LIST_BOX.Width - 1, FX_LIST_BOX.Height - 1), 8, Color.White, FX_FIELD);
+        FxCard(g, FxR(FX_RIGHT), "BYPASSED UPI", "upi", count + (count == 1 ? " ID" : " IDs"));
+        FxFill(g, new RectangleF(lbx.X, lbx.Y, lbx.Width - 1, lbx.Height - 1), Fxf(8), Color.White, FX_FIELD);
         if (count == 0)
-            TextRenderer.DrawText(g, "No bypassed UPI yet", fxFBody, FX_LIST_BOX, FX_MUTED,
+            TextRenderer.DrawText(g, "No bypassed UPI yet", fxFBody, lbx, FX_MUTED,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         // SMS verification step
         if (!fxSmsCard.IsEmpty)
         {
             FxCard(g, fxSmsCard, "SMS VERIFICATION", "sms", null);
-            FxFill(g, new RectangleF(fxSmsBox.X, fxSmsBox.Y, fxSmsBox.Width - 1, fxSmsBox.Height - 1), 8, Color.White, FX_FIELD);
-            FxFill(g, new RectangleF(fxQrBox.X, fxQrBox.Y, fxQrBox.Width - 1, fxQrBox.Height - 1), 8, Color.White, FX_FIELD);
+            FxFill(g, new RectangleF(fxSmsBox.X, fxSmsBox.Y, fxSmsBox.Width - 1, fxSmsBox.Height - 1), Fxf(8), Color.White, FX_FIELD);
+            FxFill(g, new RectangleF(fxQrBox.X, fxQrBox.Y, fxQrBox.Width - 1, fxQrBox.Height - 1), Fxf(8), Color.White, FX_FIELD);
         }
 
         // error banner (label2 shows the message)
         if (!fxErr.IsEmpty)
         {
-            FxFill(g, new RectangleF(fxErr.X, fxErr.Y, fxErr.Width - 1, fxErr.Height - 1), 8,
+            FxFill(g, new RectangleF(fxErr.X, fxErr.Y, fxErr.Width - 1, fxErr.Height - 1), Fxf(8),
                 Color.FromArgb(254, 242, 242), Color.FromArgb(252, 165, 165));
-            FxIcon(g, "warn", new Rectangle(fxErr.X + 12, fxErr.Y + 10, 16, 16), FX_RED);
+            FxIcon(g, "warn", new Rectangle(fxErr.X + Fx(12), fxErr.Y + Fx(10), Fx(16), Fx(16)), FX_RED);
         }
 
         using (Pen p = new Pen(FX_FRAME))
-            g.DrawRectangle(p, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+            for (int i = 0, fw = Math.Max(1, Fx(1)); i < fw; i++)   // 1px frame at 100%, thicker with the DPI
+                g.DrawRectangle(p, i, i, ClientSize.Width - 1 - 2 * i, ClientSize.Height - 1 - 2 * i);
     }
 
     private void ByteNovaFreechargeHeaderPaint(object sender, PaintEventArgs e)
@@ -2143,17 +2212,17 @@ public class Freecharge : Form
         using (LinearGradientBrush bg = new LinearGradientBrush(r, FX_HEAD_L, FX_HEAD_R, LinearGradientMode.Horizontal))
             g.FillRectangle(bg, r);
         using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
-            g.FillRectangle(shine, 0, 0, c.Width, (c.Height - 3) / 2);
+            g.FillRectangle(shine, 0, 0, c.Width, (c.Height - Fx(3)) / 2);
         using (SolidBrush navy = new SolidBrush(FX_NAVY))
-            g.FillRectangle(navy, 0, c.Height - 3, c.Width, 3);
+            g.FillRectangle(navy, 0, c.Height - Fx(3), c.Width, Fx(3));
 
-        int h = c.Height - 3;
-        Rectangle badge = new Rectangle(12, (h - 28) / 2, 28, 28);
+        int h = c.Height - Fx(3);
+        Rectangle badge = new Rectangle(Fx(12), (h - Fx(28)) / 2, Fx(28), Fx(28));
         using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0)))
-            g.FillEllipse(sh, badge.X, badge.Y + 1, badge.Width, badge.Height);
+            g.FillEllipse(sh, badge.X, badge.Y + Fx(1), badge.Width, badge.Height);
         using (SolidBrush wb = new SolidBrush(Color.White))
             g.FillEllipse(wb, badge);
-        FxIcon(g, "bolt", new Rectangle(badge.X + 8, badge.Y + 5, 12, 18), FX_ORANGE);
+        FxIcon(g, "bolt", new Rectangle(badge.X + Fx(8), badge.Y + Fx(5), Fx(12), Fx(18)), FX_ORANGE);
     }
 
 
@@ -2249,7 +2318,7 @@ public class Freecharge : Form
             }
             if (Handle == IntPtr.Zero)
             {
-                try { using (Graphics g = Graphics.FromHwnd(owner.Handle)) k = Math.Max(1f, g.DpiX / 96f); }
+                try { k = Math.Max(1f, ((Freecharge)owner).fxK); }   // same scale as the popup itself
                 catch { k = 1f; }
                 size = (int)Math.Ceiling(46f * k);          // 32px disc + hover growth + shadow
                 CreateParams cp = new CreateParams();
@@ -2452,7 +2521,7 @@ public class Freecharge : Form
         else if (b == btnNext) { icon = "next"; text = "Next"; accent = FX_ORANGE; solid = true; }
         else { icon = ""; text = b.Text; accent = FX_BLUE; solid = true; }
 
-        RectangleF r = new RectangleF(0.5f, st == 2 ? 1.5f : 0.5f, b.Width - 2, b.Height - 3);
+        RectangleF r = new RectangleF(0.5f, st == 2 ? 0.5f + Fxf(1f) : 0.5f, b.Width - Fxf(2), b.Height - Fxf(3));
         Color fg;
         if (solid)
         {
@@ -2461,8 +2530,8 @@ public class Freecharge : Form
             if (st == 2) { top = FxMix(top, Color.Black, 0.12f); bot = FxMix(bot, Color.Black, 0.16f); }
             if (!on) { top = FxMix(top, Color.White, 0.55f); bot = FxMix(bot, Color.White, 0.55f); }
             if (st != 2 && on)
-                FxFill(g, new RectangleF(r.X, r.Y + 2, r.Width, r.Height), 9, Color.FromArgb(st == 1 ? 90 : 55, accent), Color.Empty);
-            using (GraphicsPath path = FxRound(r, 9))
+                FxFill(g, new RectangleF(r.X, r.Y + Fxf(2), r.Width, r.Height), Fxf(9), Color.FromArgb(st == 1 ? 90 : 55, accent), Color.Empty);
+            using (GraphicsPath path = FxRound(r, Fxf(9)))
             using (LinearGradientBrush lb = new LinearGradientBrush(r, top, bot, LinearGradientMode.Vertical))
                 g.FillPath(lb, path);
             fg = Color.White;
@@ -2470,16 +2539,16 @@ public class Freecharge : Form
         else
         {
             Color fill = st == 2 ? FxMix(accent, Color.White, 0.78f) : st == 1 ? FxMix(accent, Color.White, 0.90f) : Color.White;
-            FxFill(g, r, 9, fill, st == 0 ? FxMix(accent, Color.White, 0.55f) : accent);
+            FxFill(g, r, Fxf(9), fill, st == 0 ? FxMix(accent, Color.White, 0.55f) : accent);
             fg = on ? FxMix(accent, Color.Black, 0.1f) : Color.FromArgb(148, 163, 184);
         }
 
         Size ts = TextRenderer.MeasureText(g, text, fxFBtn, Size.Empty, TextFormatFlags.NoPadding);
-        int iw = icon.Length > 0 ? 16 + 8 : 0;
+        int iw = icon.Length > 0 ? Fx(16 + 8) : 0;
         int x = (int)(r.X + (r.Width - iw - ts.Width) / 2);
         int cy = (int)(r.Y + r.Height / 2);
-        if (iw > 0) FxIcon(g, icon, new Rectangle(x, cy - 8, 16, 16), fg);
-        TextRenderer.DrawText(g, text, fxFBtn, new Rectangle(x + iw, cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2), fg,
+        if (iw > 0) FxIcon(g, icon, new Rectangle(x, cy - Fx(8), Fx(16), Fx(16)), fg);
+        TextRenderer.DrawText(g, text, fxFBtn, new Rectangle(x + iw, cy - ts.Height / 2 - Fx(1), ts.Width + Fx(4), ts.Height + Fx(2)), fg,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
@@ -2494,31 +2563,31 @@ public class Freecharge : Form
 
         int st = FxSt(c);
         bool on = c.Checked;
-        float th = 20, tw = 38, ty = (c.Height - th) / 2f;
-        RectangleF track = new RectangleF(1, ty, tw, th);
+        float th = Fxf(20), tw = Fxf(38), ty = (c.Height - th) / 2f;
+        RectangleF track = new RectangleF(Fxf(1), ty, tw, th);
         Color t = on ? FX_ORANGE : Color.FromArgb(203, 213, 225);
         if (st == 1) t = on ? FxMix(t, Color.White, 0.12f) : Color.FromArgb(186, 198, 214);
         if (st == 2) t = FxMix(t, Color.Black, 0.12f);
         if (!c.Enabled) t = FxMix(t, Color.White, 0.5f);
-        if (on && st != 2) FxFill(g, RectangleF.Inflate(track, 2, 2), th / 2 + 2, Color.FromArgb(50, FX_ORANGE), Color.Empty);
+        if (on && st != 2) FxFill(g, RectangleF.Inflate(track, Fxf(2), Fxf(2)), th / 2 + Fxf(2), Color.FromArgb(50, FX_ORANGE), Color.Empty);
         FxFill(g, track, th / 2, t, Color.Empty);
-        float kd = th - 4, kx = on ? track.Right - kd - 2 : track.X + 2;
-        using (SolidBrush sh = new SolidBrush(Color.FromArgb(45, 0, 0, 0))) g.FillEllipse(sh, kx, ty + 3, kd, kd);
-        using (SolidBrush kb = new SolidBrush(Color.White)) g.FillEllipse(kb, kx, ty + 2, kd, kd);
+        float kd = th - Fxf(4), kx = on ? track.Right - kd - Fxf(2) : track.X + Fxf(2);
+        using (SolidBrush sh = new SolidBrush(Color.FromArgb(45, 0, 0, 0))) g.FillEllipse(sh, kx, ty + Fxf(3), kd, kd);
+        using (SolidBrush kb = new SolidBrush(Color.White)) g.FillEllipse(kb, kx, ty + Fxf(2), kd, kd);
         if (on)
-            using (Pen tick = new Pen(FX_ORANGE, 1.6F))
+            using (Pen tick = new Pen(FX_ORANGE, Fxf(1.6F)))
             {
                 tick.StartCap = LineCap.Round; tick.EndCap = LineCap.Round;
-                float cx = kx + kd / 2, cy = ty + 2 + kd / 2;
-                g.DrawLines(tick, new[] { new PointF(cx - 3.5f, cy), new PointF(cx - 1, cy + 3), new PointF(cx + 4, cy - 3) });
+                float cx = kx + kd / 2, cy = ty + Fxf(2) + kd / 2;
+                g.DrawLines(tick, new[] { new PointF(cx - Fxf(3.5f), cy), new PointF(cx - Fxf(1), cy + Fxf(3)), new PointF(cx + Fxf(4), cy - Fxf(3)) });
             }
 
-        int tx = (int)tw + 12;
-        TextRenderer.DrawText(g, "Use IP for registration", fxFCaption, new Rectangle(tx, 2, c.Width - tx, c.Height / 2),
+        int tx = (int)tw + Fx(12);
+        TextRenderer.DrawText(g, "Use IP for registration", fxFCaption, new Rectangle(tx, Fx(2), c.Width - tx, c.Height / 2),
             on ? Color.FromArgb(194, 65, 12) : FX_TEXT,
             TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
         TextRenderer.DrawText(g, "Only for foreign VPS  -  asks IP:PORT:USER:PASS", fxFSmall,
-            new Rectangle(tx, c.Height / 2 + 2, c.Width - tx, c.Height / 2 - 2), FX_MUTED,
+            new Rectangle(tx, c.Height / 2 + Fx(2), c.Width - tx, c.Height / 2 - Fx(2)), FX_MUTED,
             TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
     }
 
@@ -2533,22 +2602,22 @@ public class Freecharge : Form
 
         bool sel = (e.State & DrawItemState.Selected) != 0;
         bool hot = e.Index == fxHotItem;
-        RectangleF row = new RectangleF(e.Bounds.X + 3, e.Bounds.Y + 2, e.Bounds.Width - 7, e.Bounds.Height - 4);
+        RectangleF row = new RectangleF(e.Bounds.X + Fxf(3), e.Bounds.Y + Fxf(2), e.Bounds.Width - Fxf(7), e.Bounds.Height - Fxf(4));
         if (sel)
         {
-            FxFill(g, row, 6, Color.FromArgb(255, 237, 213), Color.Empty);
-            FxFill(g, new RectangleF(row.X, row.Y + 5, 3, row.Height - 10), 1.5f, FX_ORANGE, Color.Empty);
+            FxFill(g, row, Fxf(6), Color.FromArgb(255, 237, 213), Color.Empty);
+            FxFill(g, new RectangleF(row.X, row.Y + Fxf(5), Fxf(3), row.Height - Fxf(10)), Fxf(1.5f), FX_ORANGE, Color.Empty);
         }
         else if (hot)
         {
-            FxFill(g, row, 6, Color.FromArgb(239, 246, 255), Color.Empty);
+            FxFill(g, row, Fxf(6), Color.FromArgb(239, 246, 255), Color.Empty);
         }
 
         Color ic = sel ? FX_ORANGE : FX_BLUE;
-        FxIcon(g, "upi", new Rectangle(e.Bounds.X + 12, e.Bounds.Y + (e.Bounds.Height - 14) / 2, 14, 14), ic);
+        FxIcon(g, "upi", new Rectangle(e.Bounds.X + Fx(12), e.Bounds.Y + (e.Bounds.Height - Fx(14)) / 2, Fx(14), Fx(14)), ic);
         string text = lb.GetItemText(lb.Items[e.Index]);
         TextRenderer.DrawText(g, text, sel ? fxFCaption : fxFBody,
-            new Rectangle(e.Bounds.X + 34, e.Bounds.Y, e.Bounds.Width - 40, e.Bounds.Height),
+            new Rectangle(e.Bounds.X + Fx(34), e.Bounds.Y, e.Bounds.Width - Fx(40), e.Bounds.Height),
             sel ? Color.FromArgb(154, 52, 18) : FX_TEXT,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
             TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
@@ -2570,12 +2639,12 @@ public class Freecharge : Form
         listBox1.Invalidate(listBox1.GetItemRectangle(i));
     }
 
-    private static void FxIcon(Graphics g, string kind, Rectangle r, Color c)
+    private void FxIcon(Graphics g, string kind, Rectangle r, Color c)
     {
         SmoothingMode old = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float x = r.X, y = r.Y, w = r.Width, h = r.Height;
-        using (Pen p = new Pen(c, 1.6F))
+        using (Pen p = new Pen(c, Fxf(1.6F)))
         using (SolidBrush b = new SolidBrush(c))
         {
             p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
@@ -2589,8 +2658,8 @@ public class Freecharge : Form
                     g.DrawLines(p, new[] { new PointF(x + w * 0.55f, y + h * 0.2f), new PointF(x + w * 0.88f, y + h / 2), new PointF(x + w * 0.55f, y + h * 0.8f) });
                     break;
                 case "copy":
-                    using (GraphicsPath a = FxRound(new RectangleF(x + w * 0.3f, y + h * 0.05f, w * 0.62f, h * 0.65f), 2)) g.DrawPath(p, a);
-                    using (GraphicsPath a = FxRound(new RectangleF(x + w * 0.08f, y + h * 0.3f, w * 0.62f, h * 0.65f), 2)) g.DrawPath(p, a);
+                    using (GraphicsPath a = FxRound(new RectangleF(x + w * 0.3f, y + h * 0.05f, w * 0.62f, h * 0.65f), Fxf(2))) g.DrawPath(p, a);
+                    using (GraphicsPath a = FxRound(new RectangleF(x + w * 0.08f, y + h * 0.3f, w * 0.62f, h * 0.65f), Fxf(2))) g.DrawPath(p, a);
                     break;
                 case "trash":
                     g.DrawLine(p, x + w * 0.08f, y + h * 0.22f, x + w * 0.92f, y + h * 0.22f);
@@ -2598,12 +2667,12 @@ public class Freecharge : Form
                     g.DrawPolygon(p, new[] { new PointF(x + w * 0.2f, y + h * 0.32f), new PointF(x + w * 0.8f, y + h * 0.32f), new PointF(x + w * 0.72f, y + h * 0.95f), new PointF(x + w * 0.28f, y + h * 0.95f) });
                     break;
                 case "wallet":
-                    using (GraphicsPath a = FxRound(new RectangleF(x + w * 0.06f, y + h * 0.22f, w * 0.88f, h * 0.66f), 2.5f)) g.DrawPath(p, a);
+                    using (GraphicsPath a = FxRound(new RectangleF(x + w * 0.06f, y + h * 0.22f, w * 0.88f, h * 0.66f), Fxf(2.5f))) g.DrawPath(p, a);
                     g.DrawLine(p, x + w * 0.18f, y + h * 0.22f, x + w * 0.68f, y + h * 0.06f);
                     g.FillEllipse(b, x + w * 0.66f, y + h * 0.48f, w * 0.14f, h * 0.14f);
                     break;
                 case "phone":
-                    using (GraphicsPath a = FxRound(new RectangleF(x + w * 0.1f, y, w * 0.8f, h), 2.5f)) g.DrawPath(p, a);
+                    using (GraphicsPath a = FxRound(new RectangleF(x + w * 0.1f, y, w * 0.8f, h), Fxf(2.5f))) g.DrawPath(p, a);
                     g.DrawLine(p, x + w * 0.4f, y + h * 0.86f, x + w * 0.6f, y + h * 0.86f);
                     break;
                 case "user":
@@ -2613,11 +2682,11 @@ public class Freecharge : Form
                 case "upi":
                     g.DrawEllipse(p, x, y, w, h);
                     using (Font f = new Font("Segoe UI", Math.Max(5f, h * 0.48f), FontStyle.Bold, GraphicsUnit.Pixel))
-                        TextRenderer.DrawText(g, "@", f, new Rectangle(r.X, r.Y - 1, r.Width + 1, r.Height + 1), c,
+                        TextRenderer.DrawText(g, "@", f, new Rectangle(r.X, r.Y - Fx(1), r.Width + Fx(1), r.Height + Fx(1)), c,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                     break;
                 case "sms":
-                    using (GraphicsPath a = FxRound(new RectangleF(x, y + h * 0.08f, w, h * 0.68f), 3)) g.DrawPath(p, a);
+                    using (GraphicsPath a = FxRound(new RectangleF(x, y + h * 0.08f, w, h * 0.68f), Fxf(3))) g.DrawPath(p, a);
                     g.DrawLine(p, x + w * 0.3f, y + h * 0.76f, x + w * 0.22f, y + h);
                     g.DrawLine(p, x + w * 0.25f, y + h * 0.42f, x + w * 0.75f, y + h * 0.42f);
                     break;
@@ -2627,13 +2696,13 @@ public class Freecharge : Form
                     break;
                 case "warn":
                     g.FillEllipse(b, x, y, w, h);
-                    using (Pen wp = new Pen(Color.White, 2F))
+                    using (Pen wp = new Pen(Color.White, Fxf(2F)))
                     {
                         wp.StartCap = LineCap.Round; wp.EndCap = LineCap.Round;
                         g.DrawLine(wp, x + w / 2, y + h * 0.25f, x + w / 2, y + h * 0.55f);
                     }
                     using (SolidBrush wb = new SolidBrush(Color.White))
-                        g.FillEllipse(wb, x + w / 2 - 1.2f, y + h * 0.68f, 2.4f, 2.4f);
+                        g.FillEllipse(wb, x + w / 2 - Fxf(1.2f), y + h * 0.68f, Fxf(2.4f), Fxf(2.4f));
                     break;
             }
         }

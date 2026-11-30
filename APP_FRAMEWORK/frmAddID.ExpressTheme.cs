@@ -13,6 +13,32 @@ public partial class frmAddID
     private bool exCloseDown;
     private ExpressCloseSticker closeSticker;
 
+    // ---- DPI: the manifest is system-DPI aware, so this popup scales itself.
+    // ONE factor for the whole window (k = system DPI / 96, never below 1); every
+    // hard-coded pixel value of the shell goes through ExPx(). At 100% ExPx(v) == v.
+    // (Control.DeviceDpi stays 96 on .NET Framework without per-monitor settings in
+    // app.config, so the system DPI is read from the screen DC - the same source the
+    // IRCTC-ID tab uses for its own scale.)
+    private float exK = 1f;
+
+    private float ExDpiK()
+    {
+        float dpi = 96f;
+        try { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX; }
+        catch { dpi = 96f; }
+        return Math.Max(1f, dpi / 96f);
+    }
+
+    private int ExPx(float v)
+    {
+        return (int)Math.Round(v * exK);
+    }
+
+    private Font ExPxFont(string face, float px, FontStyle st)
+    {
+        return new Font(face, px * exK, st, GraphicsUnit.Pixel);
+    }
+
     private static GraphicsPath ExPath(Rectangle r, int rad)
     {
         GraphicsPath p = new GraphicsPath();
@@ -39,12 +65,13 @@ public partial class frmAddID
     {
         if (exShell) return;
         exShell = true;
+        exK = ExDpiK();
 
         AutoScaleMode = AutoScaleMode.None;
         AutoSize = false;
         BackColor = Color.FromArgb(150, 186, 245);
         ForeColor = Color.FromArgb(18, 42, 74);
-        MinimumSize = new Size(900, 560);
+        MinimumSize = new Size(ExPx(900), ExPx(560));
 
         pnlHeader.AutoSize = false;
         pnlHeader.BorderStyle = BorderStyle.None;
@@ -55,7 +82,7 @@ public partial class frmAddID
         formName.AutoSize = false;
         formName.BackColor = Color.Transparent;
         formName.ForeColor = Color.White;
-        formName.Font = new Font("Segoe UI Semibold", 14f, FontStyle.Bold, GraphicsUnit.Pixel);
+        formName.Font = ExPxFont("Segoe UI Semibold", 14f, FontStyle.Bold);
         formName.TextAlign = ContentAlignment.MiddleLeft;
         formName.Text = "EXPRESS   •   ADD IRCTC ID";
 
@@ -84,7 +111,7 @@ public partial class frmAddID
 
         PnlBase.AutoSize = false;
         PnlBase.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-        PnlBase.Padding = new Padding(6);
+        PnlBase.Padding = new Padding(ExPx(6));
         PnlBase.BackColor = Color.FromArgb(233, 241, 252);
         PnlBase.Paint -= ByteNovaBasePaint;
         PnlBase.Paint += ExBasePaint;
@@ -106,18 +133,27 @@ public partial class frmAddID
         ExFit();
     }
 
+    // Runs in OnLoad, i.e. BEFORE the window is first shown: the final size and the
+    // centred position are set here, so the popup appears directly in place (no jump).
+    // The size comes from the same formula the IRCTC-ID tab uses for its host form,
+    // so the tab's own sizing (done in its Load, just before this) changes nothing.
     private void ExFit()
     {
         Rectangle wa = Screen.FromControl(this).WorkingArea;
+        Size cs = APP_FRAMEWORK.tabIrctcId.ExHostClientSize(wa, exK);
 
-        int w = Math.Min(1080, wa.Width - 80);
-        int h = Math.Min(640, wa.Height - 60);
-        if (w < 1000) w = Math.Min(1000, wa.Width - 16);
-        if (h < 620) h = Math.Min(620, wa.Height - 16);
-
-        ClientSize = new Size(w, h);
-        Location = new Point(wa.Left + (wa.Width - Width) / 2,
-                             wa.Top + (wa.Height - Height) / 2);
+        StartPosition = FormStartPosition.Manual;
+        if (ClientSize != cs)
+        {
+            MinimumSize = new Size(0, 0);
+            ClientSize = cs;
+            MinimumSize = Size;
+        }
+        int x = wa.Left + (wa.Width - Width) / 2;
+        int y = wa.Top + (wa.Height - Height) / 2;
+        if (x < wa.Left) x = wa.Left;
+        if (y < wa.Top) y = wa.Top;
+        if (Location != new Point(x, y)) Location = new Point(x, y);
         ExLayoutShell();
     }
 
@@ -132,11 +168,12 @@ public partial class frmAddID
         SuspendLayout();
         try
         {
-            pnlHeader.Location = new Point(6, 6);
-            pnlHeader.Size = new Size(w - 12, 40);
+            int m = ExPx(6), headH = ExPx(40);
+            pnlHeader.Location = new Point(m, m);
+            pnlHeader.Size = new Size(w - m * 2, headH);
 
-            formName.Location = new Point(16, 10);
-            formName.Size = new Size(w - 60, 20);   // close is a corner sticker now, only its overlap is kept clear
+            formName.Location = new Point(ExPx(16), ExPx(10));
+            formName.Size = new Size(w - ExPx(60), ExPx(20));   // close is a corner sticker now, only its overlap is kept clear
 
             // round red close badge patched on the header's top-right corner (fully inside the header)
             btnClose.Size = new Size(CB_BOX, CB_BOX);
@@ -144,10 +181,11 @@ public partial class frmAddID
             btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
             // body starts right under the header and uses every remaining pixel
-            PnlBase.Location = new Point(6, 50);
-            PnlBase.Size = new Size(w - 12, h - 56);
+            int top = m + headH + ExPx(4);
+            PnlBase.Location = new Point(m, top);
+            PnlBase.Size = new Size(w - m * 2, h - top - m);
 
-            ExRound(PnlBase, 11);
+            ExRound(PnlBase, ExPx(11));
 
             pnlHeader.BringToFront();
             btnClose.BringToFront();
@@ -165,7 +203,7 @@ public partial class frmAddID
         if (tabHistory == null) return;
 
         tabHistory.BackColor = Color.FromArgb(233, 241, 252);
-        tabHistory.Padding = new Padding(8, 42, 8, 8);
+        tabHistory.Padding = new Padding(ExPx(8), ExPx(42), ExPx(8), ExPx(8));
 
         foreach (Control c in tabHistory.Controls)
         {
@@ -183,7 +221,7 @@ public partial class frmAddID
                     lbl.TextAlign = ContentAlignment.MiddleCenter;
                     lbl.ForeColor = Color.White;
                     lbl.BackColor = Color.Transparent;
-                    lbl.Font = new Font("Segoe UI Semibold", 12f, FontStyle.Bold, GraphicsUnit.Pixel);
+                    lbl.Font = ExPxFont("Segoe UI Semibold", 12f, FontStyle.Bold);
                     lbl.Paint -= ExHistTitlePaint;
                     lbl.Paint += ExHistTitlePaint;
                     continue;
@@ -192,7 +230,7 @@ public partial class frmAddID
                 if (lbl.Name == "lblMsg")
                 {
                     lbl.ForeColor = Color.FromArgb(17, 40, 72);
-                    lbl.Font = new Font("Segoe UI Semibold", 12f, FontStyle.Bold, GraphicsUnit.Pixel);
+                    lbl.Font = ExPxFont("Segoe UI Semibold", 12f, FontStyle.Bold);
                 }
                 continue;
             }
@@ -217,23 +255,23 @@ public partial class frmAddID
                 g.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
                 g.RowHeadersVisible = false;
                 g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-                g.ColumnHeadersHeight = 34;
-                g.RowTemplate.Height = 30;
+                g.ColumnHeadersHeight = ExPx(34);
+                g.RowTemplate.Height = ExPx(30);
                 g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 
                 g.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(226, 238, 252);
                 g.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(17, 40, 72);
                 g.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(226, 238, 252);
                 g.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.FromArgb(17, 40, 72);
-                g.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI Semibold", 12f, FontStyle.Bold, GraphicsUnit.Pixel);
-                g.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 4, 0);
+                g.ColumnHeadersDefaultCellStyle.Font = ExPxFont("Segoe UI Semibold", 12f, FontStyle.Bold);
+                g.ColumnHeadersDefaultCellStyle.Padding = new Padding(ExPx(8), 0, ExPx(4), 0);
 
                 g.DefaultCellStyle.BackColor = Color.White;
                 g.DefaultCellStyle.ForeColor = Color.FromArgb(24, 46, 74);
                 g.DefaultCellStyle.SelectionBackColor = Color.FromArgb(214, 234, 255);
                 g.DefaultCellStyle.SelectionForeColor = Color.FromArgb(12, 34, 60);
-                g.DefaultCellStyle.Font = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel);
-                g.DefaultCellStyle.Padding = new Padding(8, 0, 4, 0);
+                g.DefaultCellStyle.Font = ExPxFont("Segoe UI", 12f, FontStyle.Regular);
+                g.DefaultCellStyle.Padding = new Padding(ExPx(8), 0, ExPx(4), 0);
                 g.RowsDefaultCellStyle.BackColor = Color.White;
                 g.RowsDefaultCellStyle.ForeColor = Color.FromArgb(24, 46, 74);
                 g.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(247, 251, 255);
@@ -242,7 +280,7 @@ public partial class frmAddID
                 foreach (DataGridViewColumn col in g.Columns)
                 {
                     col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-                    col.MinimumWidth = 62;
+                    col.MinimumWidth = ExPx(62);
                     string n = col.Name.ToLower();
                     if (n.Contains("pnr") || n.Contains("from") || n.Contains("to") || n.Contains("train")) col.FillWeight = 72;
                     else if (n.Contains("date")) col.FillWeight = 110;
@@ -254,7 +292,7 @@ public partial class frmAddID
 
         if (exHistTitle != null)
         {
-            exHistTitle.SetBounds(8, 6, Math.Max(60, tabHistory.ClientSize.Width - 16), 30);
+            exHistTitle.SetBounds(ExPx(8), ExPx(6), Math.Max(ExPx(60), tabHistory.ClientSize.Width - ExPx(16)), ExPx(30));
             exHistTitle.BringToFront();
         }
     }
@@ -284,19 +322,19 @@ public partial class frmAddID
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         Rectangle r = new Rectangle(0, 0, c.Width - 1, c.Height - 1);
 
-        using (GraphicsPath p = ExPath(r, 11))
+        using (GraphicsPath p = ExPath(r, ExPx(11)))
         {
             using (LinearGradientBrush bg = new LinearGradientBrush(
                 r, Color.FromArgb(74, 124, 216), Color.FromArgb(122, 166, 240),
                 LinearGradientMode.Horizontal))
                 e.Graphics.FillPath(bg, p);
 
-            using (Pen pen = new Pen(Color.FromArgb(198, 244, 50), 1.6f))
+            using (Pen pen = new Pen(Color.FromArgb(198, 244, 50), 1.6f * exK))
                 e.Graphics.DrawPath(pen, p);
         }
 
         using (SolidBrush lime = new SolidBrush(Color.FromArgb(198, 244, 50)))
-            e.Graphics.FillRectangle(lime, 16, c.Height - 4, 52, 3);
+            e.Graphics.FillRectangle(lime, ExPx(16), c.Height - ExPx(4), ExPx(52), ExPx(3));
     }
 
     private void ExBasePaint(object sender, PaintEventArgs e)
@@ -307,11 +345,11 @@ public partial class frmAddID
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         Rectangle r = new Rectangle(0, 0, c.Width - 1, c.Height - 1);
 
-        using (GraphicsPath p = ExPath(r, 11))
+        using (GraphicsPath p = ExPath(r, ExPx(11)))
         {
             using (SolidBrush bg = new SolidBrush(Color.FromArgb(238, 245, 253)))
                 e.Graphics.FillPath(bg, p);
-            using (Pen pen = new Pen(Color.FromArgb(150, 186, 245), 1.2f))
+            using (Pen pen = new Pen(Color.FromArgb(150, 186, 245), 1.2f * exK))
                 e.Graphics.DrawPath(pen, p);
         }
     }

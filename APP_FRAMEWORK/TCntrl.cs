@@ -1801,13 +1801,13 @@ internal class TCntrl : UserControl
         if (label5 != null) label5.Visible = false;
         if (lblBrand != null) lblBrand.Visible = false;
         if (lblClass != null) { lblClass.Visible = false; lblClass.SendToBack(); }
-        if (cboTrain != null) cboTrain.SetBounds(XT_TRAIN.X, XT_TRAIN.Y, XT_TRAIN.Width, XT_TRAIN.Height);
-        if (cboQuota != null) { cboQuota.SetBounds(XT_QUOTA.X, XT_QUOTA.Y, XT_QUOTA.Width, XT_QUOTA.Height); cboQuota.Visible = true; cboQuota.BringToFront(); }
-        if (cboID != null) cboID.SetBounds(XT_ID.X, XT_ID.Y, XT_ID.Width, XT_ID.Height);
-        if (cboSlot != null) cboSlot.SetBounds(XT_SLOT.X, XT_SLOT.Y, XT_SLOT.Width, XT_SLOT.Height);
-        if (BtnOpenPair != null) BtnOpenPair.SetBounds(XT_PAIR.X, XT_PAIR.Y, XT_PAIR.Width, XT_PAIR.Height);
-        if (chkConfirmation != null) chkConfirmation.SetBounds(XT_STOP.X, XT_STOP.Y, XT_STOP.Width, XT_STOP.Height);
-        if (cboGateway != null) cboGateway.SetBounds(XT_GATE.X, XT_GATE.Y, XT_GATE.Width, XT_GATE.Height);
+        if (cboTrain != null) XtSetBounds(cboTrain, XT_TRAIN);
+        if (cboQuota != null) { XtSetBounds(cboQuota, XT_QUOTA); cboQuota.Visible = true; cboQuota.BringToFront(); }
+        if (cboID != null) XtSetBounds(cboID, XT_ID);
+        if (cboSlot != null) XtSetBounds(cboSlot, XT_SLOT);
+        if (BtnOpenPair != null) XtSetBounds(BtnOpenPair, XT_PAIR);
+        if (chkConfirmation != null) XtSetBounds(chkConfirmation, XT_STOP);
+        if (cboGateway != null) XtSetBounds(cboGateway, XT_GATE);
 
         if (_byteNovaLoginCompleted)
         {
@@ -1830,13 +1830,14 @@ internal class TCntrl : UserControl
         if (lblStatus != null)
         {
             lblStatus.ForeColor = Color.White;
-            lblStatus.Font = XtPx("Segoe UI Semibold", 10F, FontStyle.Bold);
+            lblStatus.Font = XtCtlFont(XtPx("Segoe UI Semibold", 10F, FontStyle.Bold));
         }
         if (chkConfirmation != null) chkConfirmation.Text = "Payment Stop";
         if (_byteNovaLargeLayoutApplied) return;
         _byteNovaLargeLayoutApplied = true;
 
         SuspendLayout();
+        // No WinForms auto-scaling here: this control scales itself once, by k (XtS / XtCtlFont / paint transform).
         AutoScaleMode = AutoScaleMode.None;
         Size = new Size(XT_W, XT_H);
         MinimumSize = new Size(XT_W, XT_H);
@@ -1869,7 +1870,8 @@ internal class TCntrl : UserControl
         if (lbl_Detail != null) lbl_Detail.Visible = false;
 
         // Values shown in the reference card.
-        SetCompactValue(lblJourney, XT_JOURNEY.X, XT_JOURNEY.Y, XT_JOURNEY.Width, XT_JOURNEY.Height, ContentAlignment.MiddleLeft);
+        Rectangle xtJourneyDev = XtS(XT_JOURNEY);
+        SetCompactValue(lblJourney, xtJourneyDev.X, xtJourneyDev.Y, xtJourneyDev.Width, xtJourneyDev.Height, ContentAlignment.MiddleLeft);
         if (lblJourney != null)
         {
             lblJourney.ForeColorChanged -= XtJourneyColorGuard;
@@ -1885,17 +1887,17 @@ internal class TCntrl : UserControl
             lblJourney.BringToFront();
         }
         if (lblTrainNo != null) lblTrainNo.Visible = false;
-        if (cboTrain != null) { cboTrain.SetBounds(XT_TRAIN.X, XT_TRAIN.Y, XT_TRAIN.Width, XT_TRAIN.Height); cboTrain.Visible = true; cboTrain.BringToFront(); }
+        if (cboTrain != null) { XtSetBounds(cboTrain, XT_TRAIN); cboTrain.Visible = true; cboTrain.BringToFront(); }
         // retained for the logic (value/class), parked far outside the visible area so it never shows ("2S" box)
         if (cboClass != null) { cboClass.SetBounds(-2000, -2000, 60, 22); cboClass.TabStop = false; }
-        if (cboQuota != null) { cboQuota.SetBounds(XT_QUOTA.X, XT_QUOTA.Y, XT_QUOTA.Width, XT_QUOTA.Height); cboQuota.Visible = true; cboQuota.BringToFront(); }
+        if (cboQuota != null) { XtSetBounds(cboQuota, XT_QUOTA); cboQuota.Visible = true; cboQuota.BringToFront(); }
 
         // IRCTC ID + Slot + Pair.
-        if (cboID != null) { cboID.SetBounds(XT_ID.X, XT_ID.Y, XT_ID.Width, XT_ID.Height); cboID.Visible = true; cboID.BringToFront(); }
-        if (cboSlot != null) { cboSlot.SetBounds(XT_SLOT.X, XT_SLOT.Y, XT_SLOT.Width, XT_SLOT.Height); cboSlot.Visible = true; cboSlot.BringToFront(); }
+        if (cboID != null) { XtSetBounds(cboID, XT_ID); cboID.Visible = true; cboID.BringToFront(); }
+        if (cboSlot != null) { XtSetBounds(cboSlot, XT_SLOT); cboSlot.Visible = true; cboSlot.BringToFront(); }
         if (BtnOpenPair != null)
         {
-            BtnOpenPair.SetBounds(XT_PAIR.X, XT_PAIR.Y, XT_PAIR.Width, XT_PAIR.Height);
+            XtSetBounds(BtnOpenPair, XT_PAIR);
             BtnOpenPair.Text = "";
             BtnOpenPair.Image = null;
             BtnOpenPair.Visible = true;
@@ -1916,10 +1918,10 @@ internal class TCntrl : UserControl
         // Stop + payment gateway.
         if (chkConfirmation != null)
         {
-            chkConfirmation.SetBounds(XT_STOP.X, XT_STOP.Y, XT_STOP.Width, XT_STOP.Height);
+            XtSetBounds(chkConfirmation, XT_STOP);
             chkConfirmation.Text = "Payment Stop";
             chkConfirmation.AutoSize = false;
-            chkConfirmation.Font = xtFCheck;
+            chkConfirmation.Font = XtCtlFont(xtFCheck);
             chkConfirmation.ForeColor = XT_TEXT;
             chkConfirmation.BackColor = Color.White;
             chkConfirmation.Cursor = Cursors.Hand;
@@ -1931,7 +1933,7 @@ internal class TCntrl : UserControl
         }
         if (cboGateway != null)
         {
-            cboGateway.SetBounds(XT_GATE.X, XT_GATE.Y, XT_GATE.Width, XT_GATE.Height);
+            XtSetBounds(cboGateway, XT_GATE);
             cboGateway.Visible = true;
             cboGateway.BringToFront();
         }
@@ -2043,10 +2045,14 @@ internal class TCntrl : UserControl
         Graphics g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Color.White);   // sits on the white card
+        float k = XtK;
+        GraphicsState xs = XtArt.Begin(g, k);
+        try
+        {
 
         int st = XtState(b);
         bool on = b.Enabled;
-        RectangleF r = new RectangleF(0.5f, st == 2 ? 1.5f : 0.5f, b.Width - 2, b.Height - 3);
+        RectangleF r = new RectangleF(0.5f, st == 2 ? 1.5f : 0.5f, b.Width / k - 2, b.Height / k - 3);
 
         // Bhagwa gradient pill; brighter on hover, deeper + pressed on click, washed out when disabled.
         Color top = Color.FromArgb(252, 170, 66), bot = Color.FromArgb(236, 122, 8);
@@ -2066,7 +2072,7 @@ internal class TCntrl : UserControl
                 g.FillPath(gb, gp);
         }
 
-        Size ts = TextRenderer.MeasureText(g, "Pair", xtFBtn, Size.Empty, TextFormatFlags.NoPadding);
+        Size ts = XtArt.Measure(g, "Pair", xtFBtn, Size.Empty, TextFormatFlags.NoPadding);
         int gw = 17 + 5 + ts.Width;
         int x = (int)(r.X + (r.Width - gw) / 2);
         float cy = r.Y + r.Height / 2f;
@@ -2080,8 +2086,10 @@ internal class TCntrl : UserControl
             g.DrawArc(p, new RectangleF(x + 7, cy - 4.5f, 10, 9), 225, 270);
             g.DrawLine(p, x + 5.5f, cy, x + 11.5f, cy);
         }
-        TextRenderer.DrawText(g, "Pair", xtFBtn, new Rectangle(x + 22, (int)cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2),
+        XtArt.Text(g, "Pair", xtFBtn, new Rectangle(x + 22, (int)cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2),
             Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+        finally { XtArt.End(g, xs); }
     }
 
     private void LockByteNovaCompactLayout()
@@ -2128,12 +2136,12 @@ internal class TCntrl : UserControl
         // Bottom status text: larger + bold.
         if (lblAvailability != null)
         {
-            lblAvailability.Font = XtPx("Segoe UI Semibold", 9F, FontStyle.Bold);
+            lblAvailability.Font = XtCtlFont(XtPx("Segoe UI Semibold", 9F, FontStyle.Bold));
             lblAvailability.ForeColor = XT_GREEN;
         }
         if (lblTime != null)
         {
-            lblTime.Font = XtPx("Segoe UI", 12F, FontStyle.Bold);
+            lblTime.Font = XtCtlFont(XtPx("Segoe UI", 12F, FontStyle.Bold));
             lblTime.ForeColor = XT_NAVY;
         }
 
@@ -2171,7 +2179,7 @@ internal class TCntrl : UserControl
             BottomPanel.BackColor = XT_BG;
             // Screenshot target: fill the complete lower free area edge-to-edge.
             // Start immediately after the Stop/Gateway row and extend to the client bottom.
-            int bottomTop = XT_BTN_Y - 2;
+            int bottomTop = XtS(XT_BTN_Y - 2);
             int bottomHeight = Math.Max(1, ClientSize.Height - bottomTop);
             BottomPanel.Margin = Padding.Empty;
             BottomPanel.Padding = Padding.Empty;
@@ -2191,20 +2199,20 @@ internal class TCntrl : UserControl
                 BottomPanel.Controls.Add(lblAvailability);
 
             lblAvailability.AutoSize = false;
-            int cardH = BottomPanel != null ? Math.Max(24, BottomPanel.ClientSize.Height - 8) : 28;
+            int cardH = BottomPanel != null ? Math.Max(XtS(24), BottomPanel.ClientSize.Height - XtS(8)) : XtS(28);
             int timeWidth = XtTimeCardWidth();
-            int gap = 8;
+            int gap = XtS(8);
             int availabilityWidth = BottomPanel != null
-                ? Math.Max(100, BottomPanel.ClientSize.Width - timeWidth - gap - 16)
-                : 214;
-            lblAvailability.SetBounds(8, 4, availabilityWidth, cardH);
+                ? Math.Max(XtS(100), BottomPanel.ClientSize.Width - timeWidth - gap - XtS(16))
+                : XtS(214);
+            lblAvailability.SetBounds(XtS(8), XtS(4), availabilityWidth, cardH);
             lblAvailability.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
             lblAvailability.TextAlign = ContentAlignment.MiddleLeft;
             // Leave room for the availability icon painted inside the curved card.
-            lblAvailability.Padding = new Padding(30, 0, 5, 0);
+            lblAvailability.Padding = new Padding(XtS(30), 0, XtS(5), 0);
             lblAvailability.BackColor = Color.Transparent;
             lblAvailability.ForeColor = XT_GREEN;
-            lblAvailability.Font = XtPx("Segoe UI", 10.5F, FontStyle.Bold);
+            lblAvailability.Font = XtCtlFont(XtPx("Segoe UI", 10.5F, FontStyle.Bold));
             lblAvailability.Visible = true;
             lblAvailability.BringToFront();
         }
@@ -2216,16 +2224,16 @@ internal class TCntrl : UserControl
 
             lblTime.AutoSize = false;
             int timeWidth = XtTimeCardWidth();
-            int cardH = BottomPanel != null ? Math.Max(24, BottomPanel.ClientSize.Height - 8) : 28;
-            int timeX = BottomPanel != null ? Math.Max(0, BottomPanel.ClientSize.Width - timeWidth - 8) : 224;
-            lblTime.SetBounds(timeX, 4, timeWidth, cardH);
+            int cardH = BottomPanel != null ? Math.Max(XtS(24), BottomPanel.ClientSize.Height - XtS(8)) : XtS(28);
+            int timeX = BottomPanel != null ? Math.Max(0, BottomPanel.ClientSize.Width - timeWidth - XtS(8)) : XtS(224);
+            lblTime.SetBounds(timeX, XtS(4), timeWidth, cardH);
             lblTime.Anchor = AnchorStyles.Top | AnchorStyles.Right | AnchorStyles.Bottom;
             lblTime.TextAlign = ContentAlignment.MiddleCenter;
             // Leave room for the clock icon painted inside the right curved card.
-            lblTime.Padding = new Padding(24, 0, 8, 0);
+            lblTime.Padding = new Padding(XtS(24), 0, XtS(8), 0);
             lblTime.BackColor = Color.Transparent;
             lblTime.ForeColor = XT_NAVY;
-            lblTime.Font = XtPx("Segoe UI", 11.5F, FontStyle.Bold);
+            lblTime.Font = XtCtlFont(XtPx("Segoe UI", 11.5F, FontStyle.Bold));
             lblTime.Visible = true;
             lblTime.BringToFront();
         }
@@ -2250,20 +2258,27 @@ internal class TCntrl : UserControl
         using (SolidBrush bg = new SolidBrush(XT_BG))
             e.Graphics.FillRectangle(bg, c.ClientRectangle);
 
+        // cards are painted in logical pixels around the (device-placed) labels
+        GraphicsState xs = XtArt.Begin(e.Graphics, XtK);
+        try
+        {
         // frmMain-style curved card behind Get Availability.
         if (lblAvailability != null && lblAvailability.Visible)
         {
-            DrawByteNovaBottomCard(e.Graphics, lblAvailability.Bounds);
-            DrawByteNovaAvailabilityIcon(e.Graphics, lblAvailability.Bounds);
+            DrawByteNovaBottomCard(e.Graphics, XtL(lblAvailability.Bounds));
+            DrawByteNovaAvailabilityIcon(e.Graphics, XtL(lblAvailability.Bounds));
         }
 
         // frmMain-style curved card behind time.
         if (lblTime != null && lblTime.Visible)
         {
-            DrawByteNovaBottomCard(e.Graphics, lblTime.Bounds);
-            DrawByteNovaBottomClockIcon(e.Graphics, lblTime.Bounds);
+            DrawByteNovaBottomCard(e.Graphics, XtL(lblTime.Bounds));
+            DrawByteNovaBottomClockIcon(e.Graphics, XtL(lblTime.Bounds));
         }
+        }
+        finally { XtArt.End(e.Graphics, xs); }
 
+        // 1px device frame (kept crisp at every scale)
         Rectangle border = new Rectangle(0, 0, Math.Max(0, c.ClientSize.Width - 1), Math.Max(0, c.ClientSize.Height - 1));
         using (Pen p = new Pen(XT_FRAME, 1F))
         {
@@ -2369,7 +2384,7 @@ internal class TCntrl : UserControl
         label.TextAlign = align;
         label.BackColor = Color.Transparent;
         label.ForeColor = XT_NAVY;
-        label.Font = XtPx("Segoe UI", 8.5F, FontStyle.Bold);
+        label.Font = XtCtlFont(XtPx("Segoe UI", 8.5F, FontStyle.Bold));
         label.AutoEllipsis = true;
         label.UseCompatibleTextRendering = false;
         label.Visible = true;
@@ -2391,7 +2406,7 @@ internal class TCntrl : UserControl
         b.FlatAppearance.MouseDownBackColor = XT_BG;
         b.BackColor = XT_BG;
         b.ForeColor = Color.White;
-        b.Font = xtFBtn;
+        b.Font = XtCtlFont(xtFBtn);
         b.Image = null;
         b.Text = "";
         b.Cursor = Cursors.Hand;
@@ -2416,10 +2431,14 @@ internal class TCntrl : UserControl
         Graphics g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(b.Parent != null && b.Parent != this ? b.Parent.BackColor : XT_BG);
+        float k = XtK;
+        GraphicsState xs = XtArt.Begin(g, k);
+        try
+        {
 
         int st = XtState(b);
         bool on = b.Enabled;
-        RectangleF r = new RectangleF(0.5f, st == 2 ? 1.5f : 0.5f, b.Width - 2, b.Height - 3);
+        RectangleF r = new RectangleF(0.5f, st == 2 ? 1.5f : 0.5f, b.Width / k - 2, b.Height / k - 3);
 
         // Clean white tile with the real brand icon; the brand colour shows on hover / press.
         Color face = st == 2 ? XtMix(accent, Color.White, 0.80f)
@@ -2443,7 +2462,7 @@ internal class TCntrl : UserControl
                 g.Clip = oldClip;
             }
 
-        Size ts = TextRenderer.MeasureText(g, text, xtFBtn, Size.Empty, TextFormatFlags.NoPadding);
+        Size ts = XtArt.Measure(g, text, xtFBtn, Size.Empty, TextFormatFlags.NoPadding);
         int icon = 22;
         int gw = icon + 6 + ts.Width;
         bool withIcon = gw <= r.Width - 8;
@@ -2456,8 +2475,10 @@ internal class TCntrl : UserControl
             x += icon + 6;
         }
         Color tc = !on ? Color.FromArgb(148, 163, 184) : st == 0 ? XT_TEXT : XtMix(accent, Color.Black, 0.25f);
-        TextRenderer.DrawText(g, text, xtFBtn, new Rectangle(x, cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2),
+        XtArt.Text(g, text, xtFBtn, new Rectangle(x, cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2),
             tc, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        }
+        finally { XtArt.End(g, xs); }
     }
 
     private GraphicsPath ByteNovaButtonRound(Rectangle r, int radius)
@@ -2544,13 +2565,18 @@ internal class TCntrl : UserControl
         {
             // Express-theme success screen, drawn natively at the control's real size.
             XtStopBreath();
-            XtDrawSuccess(g);
+            GraphicsState ss = XtArt.Begin(g, XtK);
+            try { XtDrawSuccess(g); }
+            finally { XtArt.End(g, ss); }
             return;
         }
 
         // No header here. frmProcessTicket owns the window header.
         g.Clear(XT_BG);
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        GraphicsState xs = XtArt.Begin(g, XtK);
+        try
+        {
 
         // ---- status strip (same rectangle the blink timer repaints) ----
         bool statusBlinking = timer_1 != null && timer_1.Enabled;
@@ -2661,8 +2687,10 @@ internal class TCntrl : UserControl
         // ---- custom dropdown boxes behind the (region-clipped) combos ----
         foreach (ComboBox c in XtVisibleCombos())
             XtPaintComboBox(g, c);
+        }
+        finally { XtArt.End(g, xs); }
 
-        // outer frame of the control
+        // outer frame of the control (device pixels)
         using (Pen p = new Pen(XT_FRAME))
             g.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
     }
@@ -2729,7 +2757,7 @@ internal class TCntrl : UserControl
             : DateTime.Now.ToString("HH:mm:ss");
 
         using (Font timeFont = XtPx("DS-Digital", 14.0F, FontStyle.Bold))
-            TextRenderer.DrawText(g, statusTime, timeFont,
+            XtArt.Text(g, statusTime, timeFont,
                 new Rectangle(244, 9, 70, 37), Color.FromArgb(255, 218, 65),
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
@@ -2762,13 +2790,13 @@ internal class TCntrl : UserControl
 
         using (Font big = XtPx("Arial Black", 7.5F, FontStyle.Bold))
         {
-            TextRenderer.DrawText(g, journey, big, new Rectangle(29, 118, 70, 20), Color.FromArgb(5, 25, 55),
+            XtArt.Text(g, journey, big, new Rectangle(29, 118, 70, 20), Color.FromArgb(5, 25, 55),
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(g, train, big, new Rectangle(127, 118, 49, 20), Color.FromArgb(5, 25, 55),
+            XtArt.Text(g, train, big, new Rectangle(127, 118, 49, 20), Color.FromArgb(5, 25, 55),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(g, cls, big, new Rectangle(202, 118, 34, 20), Color.FromArgb(5, 25, 55),
+            XtArt.Text(g, cls, big, new Rectangle(202, 118, 34, 20), Color.FromArgb(5, 25, 55),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(g, date, big, new Rectangle(264, 118, 56, 20), Color.FromArgb(5, 25, 55),
+            XtArt.Text(g, date, big, new Rectangle(264, 118, 56, 20), Color.FromArgb(5, 25, 55),
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
@@ -2787,7 +2815,7 @@ internal class TCntrl : UserControl
         }
 
         using (Font avlFont = XtPx("Arial", 8.2F, FontStyle.Bold))
-            TextRenderer.DrawText(g, avl, avlFont,
+            XtArt.Text(g, avl, avlFont,
                 new Rectangle(38, 146, 132, 22), Color.White,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
@@ -2804,14 +2832,14 @@ internal class TCntrl : UserControl
         }
 
         using (Font bankFont = XtPx("Arial", 7.6F, FontStyle.Bold))
-            TextRenderer.DrawText(g, bottomSelectedBank, bankFont,
+            XtArt.Text(g, bottomSelectedBank, bankFont,
                 new Rectangle(172, 146, 55, 22), Color.FromArgb(255, 215, 0),
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
         DrawByteNovaClockIcon(g, new Rectangle(236, 149, 17, 17));
         using (Font timeFont = XtPx("Arial", 9.4F, FontStyle.Bold))
-            TextRenderer.DrawText(g, tm, timeFont,
+            XtArt.Text(g, tm, timeFont,
                 new Rectangle(255, 146, 63, 22), Color.White,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
@@ -3152,8 +3180,9 @@ internal class TCntrl : UserControl
         combo.BackColor = Color.White;
         combo.ForeColor = XT_TEXT;
         combo.FlatStyle = FlatStyle.Flat;
-        combo.Font = xtFCombo;
-        combo.ItemHeight = 16;
+        combo.Font = XtCtlFont(xtFCombo);
+        // edit-field height: 16 + 6px native frame = the 22px box at 100%; XtS(22) at any scale
+        combo.ItemHeight = XtK == 1f ? 16 : Math.Max(16, XtS(22) - 6);
         combo.Cursor = Cursors.Hand;
 
         UpdateByteNovaDisabledComboCover(combo);
@@ -3234,17 +3263,24 @@ internal class TCntrl : UserControl
 
         // Completely cover the native disabled ComboBox surface (it sits on a white card).
         g.Clear(Color.White);
-        XtFill(g, new RectangleF(0.5f, 0.5f, cover.Width - 2, cover.Height - 2), 6,
+        float k = XtK;
+        GraphicsState xs = XtArt.Begin(g, k);
+        try
+        {
+        int cw = (int)Math.Round(cover.Width / k), ch = (int)Math.Round(cover.Height / k);   // logical size
+        XtFill(g, new RectangleF(0.5f, 0.5f, cw - 2, ch - 2), 6,
             Color.FromArgb(255, 247, 237), Color.FromArgb(253, 186, 116));
 
         // small lock: the value is fixed after login
-        XtGlyph(g, "lock", new Rectangle(cover.Width - 16, cover.Height / 2 - 5, 9, 10), XT_LOCKED);
+        XtGlyph(g, "lock", new Rectangle(cw - 16, ch / 2 - 5, 9, 10), XT_LOCKED);
 
         string text = cover.Text ?? "";
-        Rectangle textRect = new Rectangle(8, 0, Math.Max(1, cover.Width - 27), cover.Height);
-        TextRenderer.DrawText(g, text, xtFComboBold, textRect, XT_LOCKED,
+        Rectangle textRect = new Rectangle(8, 0, Math.Max(1, cw - 27), ch);
+        XtArt.Text(g, text, xtFComboBold, textRect, XT_LOCKED,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
             TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+        }
+        finally { XtArt.End(g, xs); }
     }
 
     private void ByteNovaCombo_DrawItem(object sender, DrawItemEventArgs e)
@@ -3261,11 +3297,17 @@ internal class TCntrl : UserControl
         using (Brush b = new SolidBrush(Color.White))
             g.FillRectangle(b, e.Bounds);
 
+        // rows are painted in logical pixels (eb) under the k transform
+        float k = XtK;
+        Rectangle eb = XtL(e.Bounds);
+        GraphicsState xs = XtArt.Begin(g, k);
+        try
+        {
         if (edit)
         {
             // the closed field: bold value, no focus rectangle (the painted box shows focus)
-            TextRenderer.DrawText(g, itemText, xtFComboBold,
-                new Rectangle(e.Bounds.X + 4, e.Bounds.Y, e.Bounds.Width - 5, e.Bounds.Height),
+            XtArt.Text(g, itemText, xtFComboBold,
+                new Rectangle(eb.X + 4, eb.Y, eb.Width - 5, eb.Height),
                 combo.Enabled ? XT_TEXT : XT_LOCKED,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
@@ -3276,14 +3318,14 @@ internal class TCntrl : UserControl
         if (sel)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            XtFill(g, new RectangleF(e.Bounds.X + 3, e.Bounds.Y + 2, e.Bounds.Width - 7, e.Bounds.Height - 4), 5,
+            XtFill(g, new RectangleF(eb.X + 3, eb.Y + 2, eb.Width - 7, eb.Height - 4), 5,
                 Color.FromArgb(255, 237, 213), Color.Empty);
-            XtFill(g, new RectangleF(e.Bounds.X + 3, e.Bounds.Y + 5, 3, e.Bounds.Height - 10), 1.5f, XT_ORANGE, Color.Empty);
+            XtFill(g, new RectangleF(eb.X + 3, eb.Y + 5, 3, eb.Height - 10), 1.5f, XT_ORANGE, Color.Empty);
         }
 
         Color textColor = sel ? Color.FromArgb(154, 52, 18) : current ? XT_BLUE : XT_TEXT;
-        Rectangle r = new Rectangle(e.Bounds.X + 12, e.Bounds.Y, e.Bounds.Width - 30, e.Bounds.Height);
-        TextRenderer.DrawText(g, itemText, sel || current ? xtFComboBold : xtFCombo, r, textColor,
+        Rectangle r = new Rectangle(eb.X + 12, eb.Y, eb.Width - 30, eb.Height);
+        XtArt.Text(g, itemText, sel || current ? xtFComboBold : xtFCombo, r, textColor,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
             TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
 
@@ -3292,9 +3334,11 @@ internal class TCntrl : UserControl
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 t.StartCap = LineCap.Round; t.EndCap = LineCap.Round;
-                float cx = e.Bounds.Right - 14, cy = e.Bounds.Y + e.Bounds.Height / 2f;
+                float cx = eb.Right - 14, cy = eb.Y + eb.Height / 2f;
                 g.DrawLines(t, new[] { new PointF(cx - 4, cy), new PointF(cx - 1, cy + 3), new PointF(cx + 4, cy - 3) });
             }
+        }
+        finally { XtArt.End(g, xs); }
     }
 
     private void ApplyByteNovaDisabledComboTextToAll()
@@ -3663,7 +3707,11 @@ internal class TCntrl : UserControl
     private static readonly Color XT_HEAD_R = Color.FromArgb(30, 96, 196);
 
     // Control size. frmProcessTicket is AutoSize, so the window grows with it.
-    private const int XT_W = 460, XT_H = 248;
+    // Logical 460 x 248; XT_W / XT_H are the DEVICE size (k-scaled) so every "Size = new Size(XT_W, XT_H)"
+    // - including the one in the success-state logic - gives the same proportional control size.
+    private const int XT_LW = 460, XT_LH = 248;
+    private int XT_W { get { return XtS(XT_LW); } }
+    private int XT_H { get { return XtS(XT_LH); } }
     private static readonly Rectangle XT_STATUS = new Rectangle(10, 10, 440, 34);
     private static readonly Rectangle XT_ROW1 = new Rectangle(10, 52, 440, 42);
     private static readonly Rectangle XT_ROW2 = new Rectangle(10, 100, 440, 42);
@@ -3679,9 +3727,41 @@ internal class TCntrl : UserControl
     private static readonly Rectangle XT_GATE = new Rectangle(188, 158, 258, 22);
     private const int XT_BTN_Y = 198, XT_BTN_H = 40, XT_ARROW_W = 20;
 
-    private static Rectangle XtStatusRepaintRect
+    // ---------- DPI: ONE factor for this control, k = DeviceDpi / 96 ----------
+    // Every XT_* constant and every painted coordinate is a 96-DPI logical pixel. Real child controls
+    // get XtS(...) bounds and k-scaled fonts; paint handlers draw under g.ScaleTransform(k, k).
+    private float _xtK;
+    private float XtK
     {
-        get { return new Rectangle(XT_STATUS.X - 3, XT_STATUS.Y - 3, XT_STATUS.Width + 6, XT_STATUS.Height + 8); }
+        get { if (_xtK <= 0f) _xtK = XtArt.Dpi(this); return _xtK; }
+    }
+
+    private int XtS(int v) { return XtArt.S(v, XtK); }
+    private Rectangle XtS(Rectangle r) { return XtArt.S(r, XtK); }
+    private Rectangle XtL(Rectangle r) { return XtArt.L(r, XtK); }
+
+    private void XtSetBounds(Control c, Rectangle logical)
+    {
+        if (c == null) return;
+        Rectangle d = XtS(logical);
+        c.SetBounds(d.X, d.Y, d.Width, d.Height);
+    }
+
+    // logical pixel font -> font for a real child control (same instance at k = 1)
+    private readonly Dictionary<string, Font> _xtCtlFonts = new Dictionary<string, Font>();
+    private Font XtCtlFont(Font logical)
+    {
+        if (logical == null || XtK == 1f) return logical;
+        string key = logical.Name + "|" + logical.Size + "|" + logical.Unit + "|" + (int)logical.Style;
+        Font f;
+        if (!_xtCtlFonts.TryGetValue(key, out f)) { f = XtArt.FontK(logical, XtK); _xtCtlFonts[key] = f; }
+        return f;
+    }
+
+    // device-pixel repaint area of the status strip (shadow + glow included)
+    private Rectangle XtStatusRepaintRect
+    {
+        get { return XtS(new Rectangle(XT_STATUS.X - 3, XT_STATUS.Y - 3, XT_STATUS.Width + 6, XT_STATUS.Height + 8)); }
     }
 
     private readonly Font xtFStatus = XtPx("Segoe UI Semibold", 10.5F);
@@ -3697,11 +3777,16 @@ internal class TCntrl : UserControl
 
     private void XtLayoutLoginButtons()
     {
+        // logical slots, placed in device pixels (edges rounded once, so gaps stay even at any k)
         int gap = 6, x = XT_ROW1.X, w = (XT_ROW1.Width - gap * 3) / 4;
-        LayoutReferenceButton(WebLogin, x, XT_BTN_Y, w, XT_BTN_H, "Chrome", "C", Color.FromArgb(37, 99, 235));
-        LayoutReferenceButton(btnDish, x + (w + gap), XT_BTN_Y, w, XT_BTN_H, "Edge", "E", Color.FromArgb(0, 120, 212));
-        LayoutReferenceButton(btnWeb3, x + (w + gap) * 2, XT_BTN_Y, w, XT_BTN_H, "Brave", "B", Color.FromArgb(251, 84, 43));
-        LayoutReferenceButton(AppLogin_, x + (w + gap) * 3, XT_BTN_Y, XT_ROW1.Width - (w + gap) * 3, XT_BTN_H, "APP", "A", Color.FromArgb(22, 163, 74));
+        Rectangle b0 = XtS(new Rectangle(x, XT_BTN_Y, w, XT_BTN_H));
+        Rectangle b1 = XtS(new Rectangle(x + (w + gap), XT_BTN_Y, w, XT_BTN_H));
+        Rectangle b2 = XtS(new Rectangle(x + (w + gap) * 2, XT_BTN_Y, w, XT_BTN_H));
+        Rectangle b3 = XtS(new Rectangle(x + (w + gap) * 3, XT_BTN_Y, XT_ROW1.Width - (w + gap) * 3, XT_BTN_H));
+        LayoutReferenceButton(WebLogin, b0.X, b0.Y, b0.Width, b0.Height, "Chrome", "C", Color.FromArgb(37, 99, 235));
+        LayoutReferenceButton(btnDish, b1.X, b1.Y, b1.Width, b1.Height, "Edge", "E", Color.FromArgb(0, 120, 212));
+        LayoutReferenceButton(btnWeb3, b2.X, b2.Y, b2.Width, b2.Height, "Brave", "B", Color.FromArgb(251, 84, 43));
+        LayoutReferenceButton(AppLogin_, b3.X, b3.Y, b3.Width, b3.Height, "APP", "A", Color.FromArgb(22, 163, 74));
         XtHookParent();
     }
 
@@ -3752,9 +3837,18 @@ internal class TCntrl : UserControl
 
     // ---------- custom dropdown frame ----------
 
-    private static Rectangle XtBox(Control c)
+    // painted frame around a combo: DEVICE pixels (hit-testing, covers, invalidation)
+    private Rectangle XtBox(Control c)
     {
-        return new Rectangle(c.Left - 3, c.Top - 3, c.Width + 6, c.Height + 6);
+        int m = XtS(3);
+        return new Rectangle(c.Left - m, c.Top - m, c.Width + m * 2, c.Height + m * 2);
+    }
+
+    // the same frame in LOGICAL pixels (painting under the k transform)
+    private RectangleF XtBoxL(Control c)
+    {
+        float k = XtK;
+        return new RectangleF(c.Left / k - 3, c.Top / k - 3, c.Width / k + 6, c.Height / k + 6);
     }
 
     private IEnumerable<ComboBox> XtVisibleCombos()
@@ -3768,27 +3862,29 @@ internal class TCntrl : UserControl
     private void XtSkinCombo(ComboBox combo)
     {
         // Hide the native border + arrow; the box and chevron are painted by TCntrl.
-        if (combo.Width > 24 && combo.Height > 4)
-            combo.Region = new Region(new Rectangle(1, 1, combo.Width - XT_ARROW_W - 1, combo.Height - 2));
+        // (device pixels: the arrow zone, list rows and widths scale by k)
+        if (combo.Width > XtS(24) && combo.Height > 4)
+            combo.Region = new Region(new Rectangle(1, 1, combo.Width - XtS(XT_ARROW_W) - 1, combo.Height - 2));
 
         // open list as wide as its longest option (+ room for tick and scrollbar), never cut text
         int widest = 0;
         try
         {
+            Font mf = XtCtlFont(xtFComboBold);
             foreach (object it in combo.Items)
-                widest = Math.Max(widest, TextRenderer.MeasureText(combo.GetItemText(it), xtFComboBold).Width);
+                widest = Math.Max(widest, TextRenderer.MeasureText(combo.GetItemText(it), mf).Width);
         }
         catch { }
-        int want = widest + 12 + 30 + SystemInformation.VerticalScrollBarWidth;
-        combo.DropDownWidth = Math.Min(420, Math.Max(combo.Width + 6, want));
+        int want = widest + XtS(12 + 30) + SystemInformation.VerticalScrollBarWidth;
+        combo.DropDownWidth = Math.Min(XtS(420), Math.Max(combo.Width + XtS(6), want));
 
         // Owner-drawn rows are 24px (MeasureItem) but ItemHeight is 16, so the native list sizing
         // (IntegralHeight / MaxDropDownItems) opened with room for ~1 row. Size the list explicitly:
         // every item up to 12 rows, scroll only beyond that. Recomputed on every DropDown.
         int rows = Math.Max(1, Math.Min(combo.Items.Count, 12));
         combo.IntegralHeight = false;
-        combo.DropDownHeight = rows * 24 + 2;
-        if (combo.Parent != null) combo.Parent.Invalidate(Rectangle.Inflate(XtBox(combo), 2, 2));
+        combo.DropDownHeight = rows * XtS(24) + 2;
+        if (combo.Parent != null) combo.Parent.Invalidate(Rectangle.Inflate(XtBox(combo), XtS(2), XtS(2)));
     }
 
     private void XtHookCombo(ComboBox combo)
@@ -3801,13 +3897,13 @@ internal class TCntrl : UserControl
         combo.LostFocus += delegate { XtInvBox(combo); };
         combo.DropDown += delegate { if (combo.Parent == this) XtSkinCombo(combo); XtInvBox(combo); };
         combo.DropDownClosed += delegate { XtInvBox(combo); };
-        combo.MeasureItem += delegate (object s, MeasureItemEventArgs e) { e.ItemHeight = 24; };
+        combo.MeasureItem += delegate (object s, MeasureItemEventArgs e) { e.ItemHeight = XtS(24); };
     }
 
     private void XtInvBox(ComboBox combo)
     {
         if (combo != null && combo.Parent != null && !combo.Parent.IsDisposed)
-            combo.Parent.Invalidate(Rectangle.Inflate(XtBox(combo), 2, 2));
+            combo.Parent.Invalidate(Rectangle.Inflate(XtBox(combo), XtS(2), XtS(2)));
     }
 
     private void XtHookParent()
@@ -3852,7 +3948,7 @@ internal class TCntrl : UserControl
 
     private void XtPaintComboBox(Graphics g, ComboBox c)
     {
-        Rectangle b = XtBox(c);
+        RectangleF b = XtBoxL(c);   // logical (g is under the k transform)
         bool open = c.DroppedDown, focus = c.Focused || open, hot = c == xtHotCombo;
         Color line = open || focus ? XT_BLUE : hot ? XT_ORANGE : XT_FIELD_LINE;
         if (focus)
@@ -3860,7 +3956,7 @@ internal class TCntrl : UserControl
         XtArt.Fill(g, new RectangleF(b.X, b.Y, b.Width - 1, b.Height - 1), 6, Color.White, line);
 
         // chevron zone
-        int zx = c.Right - XT_ARROW_W;
+        float zx = c.Right / XtK - XT_ARROW_W;
         using (Pen sep = new Pen(Color.FromArgb(232, 237, 245)))
             g.DrawLine(sep, zx, b.Y + 5, zx, b.Bottom - 6);
         float cx = zx + XT_ARROW_W / 2f + 1, cy = b.Y + b.Height / 2f;
@@ -3889,7 +3985,7 @@ internal class TCntrl : UserControl
 
     private void XtCaption(Graphics g, string text, int x, int cy, int maxW)
     {
-        TextRenderer.DrawText(g, text, xtFCaption, new Rectangle(x, cy - 9, Math.Max(4, maxW), 18), XT_MUTED,
+        XtArt.Text(g, text, xtFCaption, new Rectangle(x, cy - 9, Math.Max(4, maxW), 18), XT_MUTED,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
             TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
     }
@@ -3949,10 +4045,15 @@ internal class TCntrl : UserControl
         Graphics g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(c.Parent == this ? Color.White : (c.Parent != null ? c.Parent.BackColor : Color.White));
+        float k = XtK;
+        GraphicsState xs = XtArt.Begin(g, k);
+        try
+        {
+        int cW = (int)Math.Round(c.Width / k), cH = (int)Math.Round(c.Height / k);   // logical size
 
         int st = XtState(c);
         bool on = c.Checked;
-        float th = 18, tw = 34, ty = (c.Height - th) / 2f;
+        float th = 18, tw = 34, ty = (cH - th) / 2f;
         RectangleF track = new RectangleF(1, ty, tw, th);
         Color tFill = on ? XT_ORANGE : Color.FromArgb(203, 213, 225);
         if (st == 1) tFill = on ? XtArt.Mix(tFill, Color.White, 0.12f) : Color.FromArgb(186, 198, 214);
@@ -3976,10 +4077,12 @@ internal class TCntrl : UserControl
                 g.DrawLines(tick, new[] { new PointF(cx - 3, cy), new PointF(cx - 1, cy + 2.5f), new PointF(cx + 3.5f, cy - 2.5f) });
             }
 
-        TextRenderer.DrawText(g, c.Text, xtFCheck, new Rectangle((int)tw + 8, 0, c.Width - (int)tw - 8, c.Height),
+        XtArt.Text(g, c.Text, xtFCheck, new Rectangle((int)tw + 8, 0, cW - (int)tw - 8, cH),
             on ? XT_LOCKED : XT_TEXT,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
             TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+        }
+        finally { XtArt.End(g, xs); }
     }
 
     // =====================================================================
@@ -3996,7 +4099,7 @@ internal class TCntrl : UserControl
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
         g.Clear(XT_BG);
-        int W = Width, M = 10, CW = W - M * 2;
+        int W = (int)Math.Round(Width / XtK), M = 10, CW = W - M * 2;   // logical width (g is under the k transform)
 
         // ---------- values (same sources the old screen used) ----------
         string status = (_byteNovaFinalSuccessText ?? "").Trim();
@@ -4022,19 +4125,21 @@ internal class TCntrl : UserControl
         string userSlot = lbl_slot != null ? (lbl_slot.Text ?? "").Trim() : "";
 
         // ---------- geometry from the REAL client height, guaranteed bottom margin ----------
-        int clientH = Math.Max(120, ClientSize.Height);
+        int clientH = Math.Max(120, (int)Math.Round(ClientSize.Height / XtK));
         const int BOTTOM_MARGIN = 8;
         int gap = 6;
         int footH = generic ? 28 : 24;
-        float ribD = generic ? 62 : 50, pnrD = generic ? 0 : 34, bandD = generic ? 36 : 26;
-        float detD = generic ? 58 : 48, stripD = generic ? 42 : 34;
+        // "SUCCESS BY EXPRESS" band is taller (generic 36->52, PNR 26->38); the space comes
+        // proportionally from the ribbon, PNR, details and badge strip (same total as before).
+        float ribD = generic ? 56 : 47, pnrD = generic ? 0 : 32, bandD = generic ? 52 : 38;
+        float detD = generic ? 52 : 44, stripD = generic ? 38 : 31;
         int gaps = (generic ? 0 : gap) + 2 + 2 + gap + 4;
         float availH = clientH - M - BOTTOM_MARGIN - footH - gaps;
         float want = ribD + pnrD + bandD + detD + stripD;
         float f = want > availH ? Math.Max(0.6f, availH / want) : 1f;
         Rectangle rib = new Rectangle(M, M, CW, (int)(ribD * f));
         Rectangle pnr = generic ? Rectangle.Empty : new Rectangle(M, rib.Bottom + gap, CW, (int)(pnrD * f));
-        Rectangle band = new Rectangle(0, (generic ? rib.Bottom : pnr.Bottom) + 2, Width, (int)(bandD * f));
+        Rectangle band = new Rectangle(0, (generic ? rib.Bottom : pnr.Bottom) + 2, W, (int)(bandD * f));
         Rectangle det = new Rectangle(M, band.Bottom + 2, CW, (int)(detD * f));
         Rectangle strip = new Rectangle(M, det.Bottom + gap, CW, (int)(stripD * f));
         int footTop = strip.Bottom + 4;
@@ -4043,18 +4148,21 @@ internal class TCntrl : UserControl
 
         // ---------- backdrop with the "SUCCESS BY EXPRESS" LED band (cached) ----------
         XtEnsureSuccessBackdrop(band);
-        if (_xtBack != null) g.DrawImageUnscaled(_xtBack, 0, 0);
+        if (_xtBack != null) XtArt.DrawDevice(g, _xtBack, 0, 0);   // cached at device resolution
 
         // ---------- 1. green ribbon: check, title, 3D LED time ----------
         XtSuccessRibbon(g, rib);
         int rcy = rib.Y + rib.Height / 2;
-        int disc = generic ? 38 : 32;
+        int disc = Math.Min(generic ? 38 : 32, Math.Max(16, rib.Height - 12));
         Rectangle dr = new Rectangle(rib.X + 12, rcy - disc / 2, disc, disc);
-        using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 6, 78, 36)))
+        // dark green filled disc (green-700 -> green-800) with a bold WHITE check
+        using (SolidBrush sh = new SolidBrush(Color.FromArgb(60, 6, 78, 36)))
             g.FillEllipse(sh, dr.X, dr.Y + 2, dr.Width, dr.Height);
-        using (SolidBrush wb = new SolidBrush(Color.White))
-            g.FillEllipse(wb, dr);
-        XtSIcon(g, "check", new RectangleF(dr.X + disc * 0.24f, dr.Y + disc * 0.26f, disc * 0.52f, disc * 0.48f), XT_SUCCESS, generic ? 3.2f : 2.8f);
+        using (LinearGradientBrush db = new LinearGradientBrush(dr, Color.FromArgb(21, 128, 61), Color.FromArgb(22, 101, 52), LinearGradientMode.Vertical))
+            g.FillEllipse(db, dr);
+        using (Pen dp = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
+            g.DrawEllipse(dp, dr.X + 1, dr.Y + 1, dr.Width - 2, dr.Height - 2);
+        XtSIcon(g, "check", new RectangleF(dr.X + disc * 0.25f, dr.Y + disc * 0.28f, disc * 0.50f, disc * 0.44f), Color.White, generic ? 4.8f : 4.2f);
 
         string ampm;
         string time12 = XtTo12h(time, out ampm);
@@ -4070,16 +4178,15 @@ internal class TCntrl : UserControl
 
         int tx = dr.Right + 12, tw = lp.X - 10 - tx;
         using (Font tf = new Font("Segoe UI", generic ? 20f : 18f, FontStyle.Bold, GraphicsUnit.Pixel))
-        using (Font sf = new Font("Segoe UI Semibold", generic ? 12f : 11f, FontStyle.Regular, GraphicsUnit.Pixel))
+        using (Font sf = new Font("Segoe UI", generic ? 12f : 11f, FontStyle.Bold, GraphicsUnit.Pixel))
         {
-            Size ts = TextRenderer.MeasureText(g, "Ticket Booked", tf, Size.Empty, TextFormatFlags.NoPadding);
-            Size ss = TextRenderer.MeasureText(g, "Booking confirmed", sf, Size.Empty, TextFormatFlags.NoPadding);
+            Size ts = XtArt.Measure(g, "Ticket Booked", tf, Size.Empty, TextFormatFlags.NoPadding);
+            Size ss = XtArt.Measure(g, "Booking confirmed", sf, Size.Empty, TextFormatFlags.NoPadding);
             int ty = rcy - (ts.Height + 1 + ss.Height) / 2;
-            TextRenderer.DrawText(g, "Ticket Booked", tf, new Rectangle(tx + 1, ty + 1, tw, ts.Height), Color.FromArgb(70, 5, 60, 30),
+            // dark green on the light ribbon: green-800 title, green-700 subtitle (both bold)
+            XtArt.Text(g, "Ticket Booked", tf, new Rectangle(tx, ty, tw, ts.Height), Color.FromArgb(22, 101, 52),
                 TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(g, "Ticket Booked", tf, new Rectangle(tx, ty, tw, ts.Height), Color.White,
-                TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(g, "Booking confirmed", sf, new Rectangle(tx, ty + ts.Height + 1, tw, ss.Height), Color.FromArgb(220, 252, 231),
+            XtArt.Text(g, "Booking confirmed", sf, new Rectangle(tx, ty + ts.Height + 1, tw, ss.Height), Color.FromArgb(21, 128, 61),
                 TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         }
 
@@ -4110,7 +4217,7 @@ internal class TCntrl : UserControl
                     g.DrawLine(sp, col.X - 6, det.Y + 10, col.X - 6, det.Bottom - 10);
             XtSIcon(g, icons[i], new RectangleF(col.X, capY, 15, 15), XT_ORANGE, 1.8f);
             using (Font cf = new Font("Segoe UI Semibold", 10.5f, FontStyle.Regular, GraphicsUnit.Pixel))
-                TextRenderer.DrawText(g, caps[i], cf, new Rectangle(col.X + 20, capY - 1, col.Width - 22, 17), Color.FromArgb(51, 65, 85),
+                XtArt.Text(g, caps[i], cf, new Rectangle(col.X + 20, capY - 1, col.Width - 22, 17), Color.FromArgb(51, 65, 85),
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
             string v = string.IsNullOrEmpty(vals[i]) ? "-" : vals[i];
             XtFitPx(g, v, "Segoe UI", FontStyle.Bold, generic ? 19f : 17f, 11f,
@@ -4135,18 +4242,22 @@ internal class TCntrl : UserControl
         // ---------- 5. footer: user / slot + Express mark (bigger logo, text a little smaller than it) ----------
         int fcy = foot.Y + foot.Height / 2;
         int pillH = foot.Height - 2;
-        int logoH = Math.Max(14, pillH - 1);   // logo nearly as tall as the pill
+        // Express mark: a box with SQUARE left corners and a rounded right end; the logo sits inside
+        // it with padding at its own aspect ratio (never clipped), "Express" a bit smaller than the logo.
+        int markH = foot.Height, markPad = 2;
+        int logoH = Math.Max(12, markH - markPad * 2);
         Image logo = LoadBrandLogo();
         int logoW = logoH;
         if (logo != null && logo.Height > 0) logoW = Math.Max(1, (int)Math.Round(logoH * (double)logo.Width / logo.Height));
         int brandW;
-        using (Font nf = new Font("Segoe UI", Math.Max(9f, logoH * 0.56f), FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Pixel))
+        using (Font nf = new Font("Segoe UI", Math.Max(9f, logoH * 0.58f), FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Pixel))
         {
-            Size ns = TextRenderer.MeasureText(g, "Express", nf, Size.Empty, TextFormatFlags.NoPadding);
-            brandW = logoW + 6 + ns.Width;
-            int bx = foot.Right - brandW - 10;
-            XtGlassPill(g, new Rectangle(bx - 8, fcy - pillH / 2, brandW + 16, pillH));
-            Rectangle lr = new Rectangle(bx, fcy - logoH / 2, logoW, logoH);
+            Size ns = XtArt.Measure(g, "Express", nf, Size.Empty, TextFormatFlags.NoPadding);
+            int markW = markPad + logoW + 6 + ns.Width + 4 + markH / 2;
+            brandW = markW - 16;   // keeps the user/slot pill's width budget as before
+            int bx = foot.Right - markW - 2;
+            XtGlassTab(g, new Rectangle(bx, foot.Y, markW, markH));
+            Rectangle lr = new Rectangle(bx + markPad, fcy - logoH / 2, logoW, logoH);
             if (logo != null)
             {
                 InterpolationMode im = g.InterpolationMode;
@@ -4158,26 +4269,30 @@ internal class TCntrl : UserControl
             {
                 XtFill(g, lr, 5, Color.FromArgb(132, 204, 22), Color.Empty);
                 using (Font ef = new Font("Segoe UI", logoH * 0.6f, FontStyle.Bold, GraphicsUnit.Pixel))
-                    TextRenderer.DrawText(g, "E", ef, lr, Color.FromArgb(46, 16, 101),
+                    XtArt.Text(g, "E", ef, lr, Color.FromArgb(46, 16, 101),
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
-            TextRenderer.DrawText(g, "Express", nf, new Rectangle(lr.Right + 6, fcy - ns.Height / 2, ns.Width + 4, ns.Height + 2), XT_NAVY,
-                TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+            XtArt.Text(g, "Express", nf, new Rectangle(lr.Right + 6, foot.Y, ns.Width + 4, markH), XT_NAVY,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
         }
         if (userSlot.Length > 0)
         {
             int maxTextW = foot.Width - brandW - 70;
             int textW;
             using (Font sfm = new Font("Segoe UI Semibold", generic ? 14f : 13f, FontStyle.Regular, GraphicsUnit.Pixel))
-                textW = Math.Min(maxTextW, TextRenderer.MeasureText(g, userSlot, sfm, Size.Empty, TextFormatFlags.NoPadding).Width + 4);
+                textW = Math.Min(maxTextW, XtArt.Measure(g, userSlot, sfm, Size.Empty, TextFormatFlags.NoPadding).Width + 4);
             XtGlassPill(g, new Rectangle(foot.X, fcy - pillH / 2, textW + 40, pillH));
             XtGlyph(g, "user", new Rectangle(foot.X + 12, fcy - 7, 14, 14), XT_NAVY);
             XtFitPx(g, userSlot, "Segoe UI Semibold", FontStyle.Regular, generic ? 14f : 13f, 10f,
                 new Rectangle(foot.X + 32, foot.Y, textW + 4, foot.Height), XT_NAVY, false);
         }
 
+        // outer frame in device pixels (crisp 1px at every scale; same state, no transform)
+        GraphicsState fs = g.Save();
+        g.ResetTransform();
         using (Pen fr = new Pen(XT_FRAME))
             g.DrawRectangle(fr, 0, 0, Width - 1, Height - 1);
+        g.Restore(fs);
     }
 
     // ---------- success helpers ----------
@@ -4185,30 +4300,25 @@ internal class TCntrl : UserControl
     private static void XtSuccessRibbon(Graphics g, Rectangle rib)
     {
         RectangleF rf = new RectangleF(rib.X, rib.Y, rib.Width - 1, rib.Height - 1);
-        XtFill(g, new RectangleF(rf.X, rf.Y + 2, rf.Width, rf.Height), 12, Color.FromArgb(70, 21, 128, 61), Color.Empty);
+        // LIGHT green ribbon: Tailwind green-100 -> green-200, green-300 border, soft gloss.
+        XtFill(g, new RectangleF(rf.X, rf.Y + 2, rf.Width, rf.Height), 12, Color.FromArgb(40, 21, 128, 61), Color.Empty);
         using (GraphicsPath rp = XtRound(rf, 12))
         {
-            using (LinearGradientBrush rb = new LinearGradientBrush(rib, Color.White, Color.Black, LinearGradientMode.Horizontal))
-            {
-                ColorBlend cb = new ColorBlend();
-                cb.Positions = new[] { 0f, 0.55f, 1f };
-                cb.Colors = new[] { Color.FromArgb(21, 128, 61), Color.FromArgb(22, 163, 74), Color.FromArgb(52, 211, 113) };
-                rb.InterpolationColors = cb;
+            using (LinearGradientBrush rb = new LinearGradientBrush(rib, Color.FromArgb(220, 252, 231), Color.FromArgb(187, 247, 208), LinearGradientMode.Horizontal))
                 g.FillPath(rb, rp);
-            }
             Region oc = g.Clip;
             g.SetClip(rp, CombineMode.Intersect);
             using (LinearGradientBrush gl = new LinearGradientBrush(new RectangleF(rf.X, rf.Y, rf.Width, rf.Height / 2f + 1),
-                Color.FromArgb(60, 255, 255, 255), Color.FromArgb(8, 255, 255, 255), LinearGradientMode.Vertical))
+                Color.FromArgb(110, 255, 255, 255), Color.FromArgb(10, 255, 255, 255), LinearGradientMode.Vertical))
                 g.FillRectangle(gl, rf.X, rf.Y, rf.Width, rf.Height / 2f);
             using (GraphicsPath shn = new GraphicsPath())
             {
                 float sx = rf.X + rf.Width * 0.42f;
                 shn.AddPolygon(new[] { new PointF(sx, rf.Y), new PointF(sx + 46, rf.Y), new PointF(sx + 16, rf.Bottom), new PointF(sx - 30, rf.Bottom) });
-                using (SolidBrush sb = new SolidBrush(Color.FromArgb(16, 255, 255, 255))) g.FillPath(sb, shn);
+                using (SolidBrush sb = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillPath(sb, shn);
             }
             g.Clip = oc;
-            using (Pen ep = new Pen(Color.FromArgb(90, 255, 255, 255), 1f)) g.DrawPath(ep, rp);
+            using (Pen ep = new Pen(Color.FromArgb(134, 239, 172), 1.2f)) g.DrawPath(ep, rp);
         }
     }
 
@@ -4229,17 +4339,22 @@ internal class TCntrl : UserControl
             Disposed += delegate { XtDisposeBackdrop(); };
         }
 
+        // The cache is DEVICE-resolution (w x h = real pixels); its content is drawn in logical
+        // pixels under the k transform, so the LED band stays sharp at every scale.
+        float k = XtK;
+        int lw = Math.Max(1, (int)Math.Round(w / k)), lh = Math.Max(1, (int)Math.Round(h / k));
         Bitmap back = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
         using (Graphics g = Graphics.FromImage(back))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.CompositingQuality = CompositingQuality.HighQuality;
-            using (LinearGradientBrush bg = new LinearGradientBrush(new Rectangle(0, 0, w, h),
+            if (k != 1f) g.ScaleTransform(k, k);
+            using (LinearGradientBrush bg = new LinearGradientBrush(new Rectangle(0, 0, lw, lh),
                 Color.FromArgb(236, 253, 243), Color.FromArgb(224, 238, 252), LinearGradientMode.ForwardDiagonal))
-                g.FillRectangle(bg, 0, 0, w, h);
+                g.FillRectangle(bg, 0, 0, lw, lh);
 
-            Rectangle body = new Rectangle(4, band.Y, w - 8, Math.Max(10, band.Height));
+            Rectangle body = new Rectangle(4, band.Y, lw - 8, Math.Max(10, band.Height));
             FontStyle st; bool digital;
             FontFamily fam = XtLedFamily(out st, out digital);      // shared cached family - not disposed here
             using (StringFormat sf = (StringFormat)StringFormat.GenericTypographic.Clone())
@@ -4247,8 +4362,9 @@ internal class TCntrl : UserControl
             {
                 p.AddString("SUCCESS BY EXPRESS", fam, (int)st, 100f, new PointF(0, 0), sf);
                 RectangleF b = p.GetBounds();
-                float scale = (body.Width - 16f) / Math.Max(1f, b.Width);
-                scale = Math.Min(scale, (body.Height * 0.80f) / Math.Max(1f, b.Height));
+                // phrase spans ~94% of the body width (height-capped at 84% of the taller band)
+                float scale = (body.Width * 0.94f) / Math.Max(1f, b.Width);
+                scale = Math.Min(scale, (body.Height * 0.84f) / Math.Max(1f, b.Height));
                 using (Matrix m = new Matrix())
                 {
                     m.Translate(body.X + body.Width / 2f, body.Y + body.Height / 2f);
@@ -4296,7 +4412,7 @@ internal class TCntrl : UserControl
         }
 
         Bitmap blur = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-        int sw = Math.Max(1, w / 3), sh2 = Math.Max(1, h / 3);
+        int sw = Math.Max(1, (int)(w / (3f * k))), sh2 = Math.Max(1, (int)(h / (3f * k)));   // same blur radius in logical px
         using (Bitmap small = new Bitmap(sw, sh2, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
         {
             using (Graphics gs = Graphics.FromImage(small))
@@ -4337,7 +4453,7 @@ internal class TCntrl : UserControl
         {
             GraphicsState gs = g.Save();
             g.SetClip(p, CombineMode.Intersect);
-            if (_xtBackBlur != null) g.DrawImageUnscaled(_xtBackBlur, 0, 0);
+            if (_xtBackBlur != null) XtArt.DrawDevice(g, _xtBackBlur, 0, 0);
             using (SolidBrush veil = new SolidBrush(Color.FromArgb(150, 255, 255, 255)))
                 g.FillRectangle(veil, r);
             using (LinearGradientBrush sheen = new LinearGradientBrush(new RectangleF(rf.X, rf.Y, rf.Width, rf.Height / 2f + 1),
@@ -4358,7 +4474,7 @@ internal class TCntrl : UserControl
         {
             GraphicsState gs = g.Save();
             g.SetClip(p, CombineMode.Intersect);
-            if (_xtBackBlur != null) g.DrawImageUnscaled(_xtBackBlur, 0, 0);
+            if (_xtBackBlur != null) XtArt.DrawDevice(g, _xtBackBlur, 0, 0);
             using (SolidBrush veil = new SolidBrush(Color.FromArgb(200, 255, 255, 255)))
                 g.FillRectangle(veil, r);
             g.Restore(gs);
@@ -4372,25 +4488,46 @@ internal class TCntrl : UserControl
         XtFitText(g, text, family, style, maxPx * 0.75f, minPx * 0.75f, r, color, allowWrap);
     }
 
+    // Frosted box for the footer Express mark: square top-left / bottom-left, rounded right end.
+    private void XtGlassTab(Graphics g, Rectangle r)
+    {
+        RectangleF rf = new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1);
+        float d = Math.Min(rf.Height, rf.Width);
+        using (GraphicsPath p = new GraphicsPath())
+        {
+            p.AddLine(rf.X, rf.Y, rf.Right - d / 2f, rf.Y);
+            p.AddArc(rf.Right - d, rf.Y, d, d, 270, 180);
+            p.AddLine(rf.Right - d / 2f, rf.Bottom, rf.X, rf.Bottom);
+            p.CloseFigure();
+            GraphicsState gs = g.Save();
+            g.SetClip(p, CombineMode.Intersect);
+            if (_xtBackBlur != null) XtArt.DrawDevice(g, _xtBackBlur, 0, 0);
+            using (SolidBrush veil = new SolidBrush(Color.FromArgb(210, 255, 255, 255)))
+                g.FillRectangle(veil, r);
+            g.Restore(gs);
+            using (Pen bp = new Pen(Color.FromArgb(140, 148, 163, 184), 1f)) g.DrawPath(bp, p);
+        }
+    }
+
     private static int XtBadgeL(Graphics g, string text, int right, int cy, int h, Color fill, Color fg, string icon, int maxW)
     {
         float px = h >= 28 ? 13.5f : 12.5f;
         Font f = new Font("Segoe UI Semibold", px, FontStyle.Regular, GraphicsUnit.Pixel);
         int pad = h / 2 + 18;
-        Size ts = TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
+        Size ts = XtArt.Measure(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
         while (ts.Width + pad + 10 > maxW && px > 9.5f)
         {
             f.Dispose();
             px -= 0.5f;
             f = new Font("Segoe UI Semibold", px, FontStyle.Regular, GraphicsUnit.Pixel);
-            ts = TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
+            ts = XtArt.Measure(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
         }
         int w = Math.Min(maxW, ts.Width + pad + 10);
         Rectangle r = new Rectangle(right - w, cy - h / 2, w, h);
         XtFill(g, r, h / 2f, fill, Color.FromArgb(60, fg));
         float isz = h * 0.48f;
         XtSIcon(g, icon, new RectangleF(r.X + h * 0.38f, cy - isz / 2f, isz, isz), fg, 1.7f);
-        TextRenderer.DrawText(g, text, f, new Rectangle(r.X + pad, r.Y, r.Width - pad - 8, r.Height), fg,
+        XtArt.Text(g, text, f, new Rectangle(r.X + pad, r.Y, r.Width - pad - 8, r.Height), fg,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding |
             TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         f.Dispose();
@@ -4913,11 +5050,13 @@ internal class TCntrl : UserControl
     // Width of the after-login time card: always room for a full "HH:mm:ss" plus the clock icon padding.
     private int XtTimeCardWidth()
     {
-        using (Font f = XtPx("Segoe UI", 11.5F, FontStyle.Bold))
+        // DEVICE pixels: measured with the same k-scaled font the label uses
+        using (Font lf = XtPx("Segoe UI", 11.5F, FontStyle.Bold))
         {
+            Font f = XtCtlFont(lf);   // cached when k != 1, lf itself at k = 1
             int w = TextRenderer.MeasureText("00:00:00", f, Size.Empty, TextFormatFlags.NoPadding).Width;
             int w2 = TextRenderer.MeasureText("88:88:88", f, Size.Empty, TextFormatFlags.NoPadding).Width;
-            return Math.Max(124, Math.Max(w, w2) + 24 + 8 + 18);   // text + icon padding + right padding + breathing room
+            return Math.Max(XtS(124), Math.Max(w, w2) + XtS(24 + 8 + 18));   // text + icon padding + right padding + breathing room
         }
     }
 
@@ -5170,20 +5309,20 @@ internal class TCntrl : UserControl
         const int maxW = 200;
         Font use = f;
         Font owned = null;
-        Size ts = TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
+        Size ts = XtArt.Measure(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
         float basePt = f.Unit == GraphicsUnit.Pixel ? f.Size * 72f / 96f : f.SizeInPoints;
         for (float pt = basePt - 0.5f; ts.Width + 34 > maxW && pt >= 7f; pt -= 0.5f)
         {
             if (owned != null) owned.Dispose();
             owned = XtPx(f.FontFamily.Name, pt, f.Style);
             use = owned;
-            ts = TextRenderer.MeasureText(g, text, use, Size.Empty, TextFormatFlags.NoPadding);
+            ts = XtArt.Measure(g, text, use, Size.Empty, TextFormatFlags.NoPadding);
         }
         int w = Math.Min(maxW, ts.Width + 34);
         Rectangle r = new Rectangle(right - w, cy - 12, w, 24);
         XtFill(g, r, 12, fill, Color.Empty);
         XtSIcon(g, icon, new RectangleF(r.X + 9, cy - 6, 12, 12), fg, 1.5f);
-        TextRenderer.DrawText(g, text, use, new Rectangle(r.X + 25, r.Y, r.Width - 29, r.Height), fg,
+        XtArt.Text(g, text, use, new Rectangle(r.X + 25, r.Y, r.Width - 29, r.Height), fg,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding |
             TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         if (owned != null) owned.Dispose();
@@ -5201,10 +5340,10 @@ internal class TCntrl : UserControl
         {
             using (Font f = XtPx(family, pt, style))
             {
-                Size s = TextRenderer.MeasureText(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
+                Size s = XtArt.Measure(g, text, f, Size.Empty, TextFormatFlags.NoPadding);
                 if (s.Width <= r.Width && s.Height <= r.Height)
                 {
-                    TextRenderer.DrawText(g, text, f, r, color, one);
+                    XtArt.Text(g, text, f, r, color, one);
                     return;
                 }
             }
@@ -5217,20 +5356,20 @@ internal class TCntrl : UserControl
             {
                 using (Font f = XtPx(family, pt, style))
                 {
-                    Size s = TextRenderer.MeasureText(g, text, f, new Size(r.Width, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+                    Size s = XtArt.Measure(g, text, f, new Size(r.Width, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
                     if (s.Height <= r.Height)
                     {
-                        TextRenderer.DrawText(g, text, f, r, color, wrap);
+                        XtArt.Text(g, text, f, r, color, wrap);
                         return;
                     }
                 }
             }
             using (Font f = XtPx(family, minPt, style))
-                TextRenderer.DrawText(g, text, f, r, color, wrap | TextFormatFlags.EndEllipsis);
+                XtArt.Text(g, text, f, r, color, wrap | TextFormatFlags.EndEllipsis);
             return;
         }
         using (Font f = XtPx(family, minPt, style))
-            TextRenderer.DrawText(g, text, f, r, color, one | TextFormatFlags.EndEllipsis);
+            XtArt.Text(g, text, f, r, color, one | TextFormatFlags.EndEllipsis);
     }
 
     // Lucide-style 2px line icons for the success screen.
@@ -7149,6 +7288,110 @@ internal class TCntrl : UserControl
 // Express theme drawing kit shared by TCntrl and frmProcessTicket (visual only).
 internal static class XtArt
 {
+    // ---------- DPI helpers (one factor per form: k = DeviceDpi / 96) ----------
+    // Layout constants and painting stay in 96-DPI "logical" pixels. Painting runs under
+    // g.ScaleTransform(k, k); GDI text (TextRenderer ignores world transforms) goes through
+    // Text()/Measure(), which map the logical rectangle + font to device pixels. At k = 1 every
+    // helper is an exact pass-through, so 100% renders byte-for-byte as before.
+    public static float Dpi(Control c)
+    {
+        float k = c != null ? c.DeviceDpi / 96f : 1f;
+        return k > 1.001f ? k : 1f;
+    }
+
+    public static int S(int v, float k)
+    {
+        return k == 1f ? v : (int)Math.Round(v * k);
+    }
+
+    public static Rectangle S(Rectangle r, float k)
+    {
+        if (k == 1f) return r;
+        return Rectangle.FromLTRB((int)Math.Round(r.Left * k), (int)Math.Round(r.Top * k),
+            (int)Math.Round(r.Right * k), (int)Math.Round(r.Bottom * k));
+    }
+
+    // device -> logical (for painting under the k transform)
+    public static Rectangle L(Rectangle r, float k)
+    {
+        if (k == 1f) return r;
+        return Rectangle.FromLTRB((int)Math.Round(r.Left / k), (int)Math.Round(r.Top / k),
+            (int)Math.Round(r.Right / k), (int)Math.Round(r.Bottom / k));
+    }
+
+    public static float K(Graphics g)
+    {
+        try
+        {
+            using (Matrix m = g.Transform)
+            {
+                float k = m.Elements[0];
+                return Math.Abs(k - 1f) < 0.001f || k <= 0.01f ? 1f : k;
+            }
+        }
+        catch { return 1f; }
+    }
+
+    // Starts logical painting on g; returns the state to hand back to End().
+    public static GraphicsState Begin(Graphics g, float k)
+    {
+        GraphicsState s = g.Save();
+        if (k != 1f) g.ScaleTransform(k, k);
+        return s;
+    }
+
+    public static void End(Graphics g, GraphicsState s)
+    {
+        if (s != null) g.Restore(s);
+    }
+
+    // Logical (96-DPI) font -> pixel font for factor k. k = 1 returns the very same font.
+    public static Font FontK(Font f, float k)
+    {
+        if (f == null || k == 1f) return f;
+        float px = f.Unit == GraphicsUnit.Pixel ? f.Size : f.SizeInPoints * 96f / 72f;
+        return new Font(f.FontFamily, px * k, f.Style, GraphicsUnit.Pixel);
+    }
+
+    private static Rectangle Dev(Rectangle r, float k)
+    {
+        return Rectangle.FromLTRB((int)Math.Floor(r.Left * k), (int)Math.Floor(r.Top * k),
+            (int)Math.Ceiling(r.Right * k), (int)Math.Ceiling(r.Bottom * k));
+    }
+
+    public static void Text(Graphics g, string text, Font f, Rectangle r, Color c, TextFormatFlags fl)
+    {
+        float k = K(g);
+        if (k == 1f) { TextRenderer.DrawText(g, text, f, r, c, fl); return; }
+        using (Font sf = FontK(f, k))
+            TextRenderer.DrawText(g, text, sf, Dev(r, k), c, fl);
+    }
+
+    public static Size Measure(Graphics g, string text, Font f, Size proposed, TextFormatFlags fl)
+    {
+        float k = K(g);
+        if (k == 1f) return TextRenderer.MeasureText(g, text, f, proposed, fl);
+        Size p = proposed;
+        if (p.Width > 0 && p.Width < int.MaxValue / 4) p.Width = (int)Math.Floor(p.Width * k);
+        if (p.Height > 0 && p.Height < int.MaxValue / 4) p.Height = (int)Math.Floor(p.Height * k);
+        using (Font sf = FontK(f, k))
+        {
+            Size s = TextRenderer.MeasureText(g, text, sf, p, fl);
+            return new Size((int)Math.Ceiling(s.Width / k - 0.01f), (int)Math.Ceiling(s.Height / k - 0.01f));
+        }
+    }
+
+    // Draws a bitmap that is already at device resolution 1:1, whatever the current transform.
+    public static void DrawDevice(Graphics g, Image img, int x, int y)
+    {
+        if (img == null) return;
+        if (K(g) == 1f) { g.DrawImageUnscaled(img, x, y); return; }
+        GraphicsState s = g.Save();
+        g.ResetTransform();
+        g.DrawImageUnscaled(img, x, y);
+        g.Restore(s);
+    }
+
     public static Color Mix(Color a, Color b, float t)
     {
         return Color.FromArgb(a.A,

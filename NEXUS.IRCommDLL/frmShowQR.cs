@@ -70,6 +70,10 @@ public class frmShowQR : Form
     private void ApplyByteNovaTheme()
     {
         // Express theme: light page, bhagwa header, white card, pixel-perfect QR.
+        // ONE scale factor for this popup: qK = DeviceDpi / 96. Every layout size, font and the badge use it;
+        // the QR itself is still rebuilt at an INTEGER module size from the real pixel box.
+        float qK = Math.Max(1f, DeviceDpi / 96f);
+        Func<float, int> qS = v => (int)Math.Round(v * qK);
         SuspendLayout();
 
         Color qBg = Color.FromArgb(236, 242, 251);
@@ -84,8 +88,8 @@ public class frmShowQR : Form
         DoubleBuffered = true;
         // Default size of the ticket window this popup covers; once shown it takes that
         // window's exact bounds (see qMatch below) and the layout adapts to ClientSize.
-        ClientSize = new Size(465, 290);
-        bunifuElipse1.ElipseRadius = 10;
+        ClientSize = new Size(qS(465), qS(290));
+        bunifuElipse1.ElipseRadius = qS(10);
 
         // ---------------- QR area ----------------
         // The PictureBox covers the QR card's inner square (bounds set by qLayout). Its own
@@ -235,7 +239,7 @@ public class frmShowQR : Form
             // The whole white card counts as the quiet zone: the PictureBox is inset 3px in the
             // white card, so the white square available to the code is the box + 3px each side.
             int side = Math.Min(W, H);
-            int avail = side + 6;
+            int avail = side + 2 * qS(3);
 
             Image img = pictureBox1.Image;
             if (!ReferenceEquals(img, qSrc) || qBuiltFor != avail)
@@ -274,7 +278,7 @@ public class frmShowQR : Form
             else
             {
                 code = new Rectangle(0, 0, W, H);
-                using (Font lf = new Font("Segoe UI", 9f * 4f / 3f, FontStyle.Regular, GraphicsUnit.Pixel)) TextRenderer.DrawText(g, "Loading QR...", lf, code, qMuted,
+                using (Font lf = new Font("Segoe UI", 9f * 4f / 3f * qK, FontStyle.Regular, GraphicsUnit.Pixel)) TextRenderer.DrawText(g, "Loading QR...", lf, code, qMuted,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
 
@@ -283,26 +287,26 @@ public class frmShowQR : Form
             // only when there is spare white so their inner edge stays >= 3 modules from the code.
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Default;
-            float gapPx = qModPx > 0 ? 3 * qModPx : 6;
-            float b0 = code.Left - gapPx - 2f;
-            if (b0 < 2.5f) { qMarkX = -1; return; }                 // no spare white: keep the code clean
-            float bl = Math.Max(12f, Math.Min(26f, qModPx > 0 ? 3.5f * qModPx : side / 9f));
+            float gapPx = qModPx > 0 ? 3 * qModPx : 6 * qK;
+            float b0 = code.Left - gapPx - 2f * qK;
+            if (b0 < 2.5f * qK) { qMarkX = -1; return; }                 // no spare white: keep the code clean
+            float bl = Math.Max(12f * qK, Math.Min(26f * qK, qModPx > 0 ? 3.5f * qModPx : side / 9f));
             RectangleF fr = new RectangleF(b0, b0, W - 1 - b0 * 2, H - 1 - b0 * 2);
             qMarkX = b0;
 
             // animated scan markers that glide up and down on the LEFT and RIGHT margins only
             double t = (Math.Sin(qPhase * 0.06) + 1) / 2;                 // 0..1
-            float mh = Math.Min(28f, Math.Max(12f, fr.Height - bl * 2 - 16));
-            float my = (float)(fr.Top + bl + 4 + mh / 2 + t * Math.Max(0, fr.Height - bl * 2 - 8 - mh));
-            using (LinearGradientBrush mk = new LinearGradientBrush(new RectangleF(0, my - mh / 2 - 1, 6, mh + 2),
+            float mh = Math.Min(28f * qK, Math.Max(12f * qK, fr.Height - bl * 2 - 16 * qK));
+            float my = (float)(fr.Top + bl + 4 * qK + mh / 2 + t * Math.Max(0, fr.Height - bl * 2 - 8 * qK - mh));
+            using (LinearGradientBrush mk = new LinearGradientBrush(new RectangleF(0, my - mh / 2 - 1, 6 * qK, mh + 2),
                 Color.FromArgb(0, qOrange), qOrange, LinearGradientMode.Vertical))
             {
                 ColorBlend cb = new ColorBlend();
                 cb.Positions = new[] { 0f, 0.5f, 1f };
                 cb.Colors = new[] { Color.FromArgb(0, qOrange), qOrange, Color.FromArgb(0, qOrange) };
                 mk.InterpolationColors = cb;
-                g.FillRectangle(mk, fr.Left - 1.5f, my - mh / 2, 3, mh);
-                g.FillRectangle(mk, fr.Right - 1.5f, my - mh / 2, 3, mh);
+                g.FillRectangle(mk, fr.Left - 1.5f * qK, my - mh / 2, 3 * qK, mh);
+                g.FillRectangle(mk, fr.Right - 1.5f * qK, my - mh / 2, 3 * qK, mh);
             }
         };
 
@@ -314,9 +318,9 @@ public class frmShowQR : Form
             qPhase++;
             int W = pictureBox1.Width, H = pictureBox1.Height;
             if (qMarkX < 0) return;                                        // markers not shown at this size
-            int mx = (int)qMarkX + 4;                                      // only the marker strips repaint
-            pictureBox1.Invalidate(new Rectangle(Math.Max(0, mx - 8), 0, 8, H));
-            pictureBox1.Invalidate(new Rectangle(Math.Max(0, W - mx), 0, 8, H));
+            int mx = (int)qMarkX + qS(4);                                      // only the marker strips repaint
+            pictureBox1.Invalidate(new Rectangle(Math.Max(0, mx - qS(8)), 0, qS(8), H));
+            pictureBox1.Invalidate(new Rectangle(Math.Max(0, W - mx), 0, qS(8), H));
         };
         // A WinForms Timer ticks on the thread that STARTS it. Start it on the popup's own window
         // thread (HandleCreated / when shown), not in the constructor: if the app builds this form on
@@ -339,7 +343,7 @@ public class frmShowQR : Form
         // ---------------- corner close badge geometry (shared by layout, paint and hit-test) ----------------
         // A ~30px (at 96 DPI) red circle sitting on the top-right corner, centre ~(W-19, 19).
         float qDpiK = 1f;
-        try { using (Graphics sg = Graphics.FromHwnd(IntPtr.Zero)) qDpiK = Math.Max(1f, sg.DpiX / 96f); } catch { }
+        qDpiK = qK;                                          // the popup's single factor
         float qBadgeR = 15f * qDpiK;
         // ---------------- "sticker" close badge: Win32 binding ----------------
         // The sticker is an owned layered window with per-pixel alpha (UpdateLayeredWindow), like the
@@ -383,13 +387,13 @@ public class frmShowQR : Form
         Func<string, object[], object> qCall = (name, args) => qNative.GetMethod(name).Invoke(null, args);
 
         // The header is tall enough to hold the badge: diameter + 6px (36px at 100%).
-        int qHdrH = qSticker ? 26 : (int)Math.Ceiling(qBadgeR * 2f + 6f);   // sticker sits outside: slim header again
+        int qHdrH = qSticker ? qS(26) : (int)Math.Ceiling(qBadgeR * 2f + 6f * qK);   // sticker sits outside: slim header again
         // Badge flush in the top-right corner: ~3px from the top and right edges, centred in the header.
-        Func<PointF> qBadgeCentre = () => new PointF(ClientSize.Width - 3f - qBadgeR, qHdrH / 2f);
+        Func<PointF> qBadgeCentre = () => new PointF(ClientSize.Width - 3f * qK - qBadgeR, qHdrH / 2f);
         Func<Rectangle> qBadgeBox = () =>
         {
             PointF c = qBadgeCentre();
-            int half = (int)Math.Ceiling(qBadgeR + 4f);                 // hover growth + shadow
+            int half = (int)Math.Ceiling(qBadgeR + 4f * qK);                 // hover growth + shadow
             int x = (int)Math.Floor(c.X - half), y = (int)Math.Floor(c.Y - half);
             int w = half * 2 + 1, h = half * 2 + 1;
             x = Math.Max(0, Math.Min(x, ClientSize.Width - w));          // must stay inside the window
@@ -403,7 +407,7 @@ public class frmShowQR : Form
         label1.AutoSize = false;
         label1.BackColor = Color.White;
         label1.ForeColor = qText;
-        label1.Font = new Font("Segoe UI Semibold", 9f * 4f / 3f, FontStyle.Regular, GraphicsUnit.Pixel);
+        label1.Font = new Font("Segoe UI Semibold", 9f * 4f / 3f * qK, FontStyle.Regular, GraphicsUnit.Pixel);   // 12px x k: the info panel's design unit u
         label1.TextAlign = ContentAlignment.MiddleCenter;
         label1.UseMnemonic = false;
         label1.Paint += (s, le) =>
@@ -415,7 +419,7 @@ public class frmShowQR : Form
             string raw = label1.Text ?? "";
             if (raw == "label1") raw = "";
             int ai = raw.IndexOf("Amt=", StringComparison.OrdinalIgnoreCase);
-            int W = label1.Width, H = label1.Height, x0 = 6, cw = Math.Max(20, W - 12);
+            int W = label1.Width, H = label1.Height, x0 = qS(6), cw = Math.Max(qS(20), W - qS(12));
 
             // Design unit: label1.Font is 12px (9pt at 96 DPI); every size below is relative to it,
             // in pixels, so the layout is DPI-independent and fully measured.
@@ -429,9 +433,9 @@ public class frmShowQR : Form
             // The corner close badge may hang over the panel's top-right: rows in that band get less width.
             Rectangle bb = qBadgeBox();
             bb.Offset(-label1.Left, -label1.Top);
-            bb.Inflate(4, 2);
+            bb.Inflate(qS(4), qS(2));
             Func<int, int, int> widthAt = (top, h) =>
-                (top < bb.Bottom && top + h > bb.Top && bb.Left < x0 + cw) ? Math.Max(24, bb.Left - x0) : cw;
+                (top < bb.Bottom && top + h > bb.Top && bb.Left < x0 + cw) ? Math.Max(qS(24), bb.Left - x0) : cw;
 
             // Greedy word wrap; a word wider than the line is split by characters (prefers a break
             // before '@'). Never ellipsis, never drops characters.
@@ -466,7 +470,7 @@ public class frmShowQR : Form
                 foreach (string l in ls)
                 {
                     int lh = M(l, f).Height;
-                    TextRenderer.DrawText(g, l, f, new Rectangle(x0, yy, cw + 4, lh + 1), col, ONE);
+                    TextRenderer.DrawText(g, l, f, new Rectangle(x0, yy, cw + qS(4), lh + 1), col, ONE);
                     yy += lh;
                 }
             };
@@ -480,7 +484,7 @@ public class frmShowQR : Form
                     using (Font f = F(fs, FontStyle.Bold))
                     {
                         List<string> ls = wrap(raw, f, cw);
-                        if (blockH(ls, f) <= H - 8 || fs <= 6.5f) { drawBlock(ls, f, 4, qText); break; }
+                        if (blockH(ls, f) <= H - qS(8) || fs <= 6.5f) { drawBlock(ls, f, qS(4), qText); break; }
                     }
                     fs -= 0.5f;
                 }
@@ -508,7 +512,7 @@ public class frmShowQR : Form
                 {
                     int capH = M("PAY TO", cf).Height;
                     int iconW = (int)(22 * u);
-                    int y = 4;
+                    int y = qS(4);
                     int tH = Math.Max((int)(16 * u), M(title, tf).Height);
                     int tW = widthAt(y, tH) - iconW;
                     bool titleFits = M(title, tf).Width <= tW;
@@ -524,7 +528,7 @@ public class frmShowQR : Form
                     int payY = y;
                     y += blockH(pl, pf);
                     int amtH = M(amtText, af).Height;
-                    int need = y + (int)(8 * u) + capH + (int)(2 * u) + amtH + 4;
+                    int need = y + (int)(8 * u) + capH + (int)(2 * u) + amtH + qS(4);
 
                     bool fits = need <= H && titleFits && (!showHint || hl.Count <= 3);
                     bool canShrink = tS > 9f || hS > 6.5f || pS > 7.5f || showHint || aS > 10f;
@@ -534,7 +538,7 @@ public class frmShowQR : Form
                         using (Pen ip = new Pen(Color.FromArgb(214, 96, 4), 1.8F * u))
                         {
                             ip.StartCap = LineCap.Round; ip.EndCap = LineCap.Round; ip.LineJoin = LineJoin.Round;
-                            float sz = 14 * u, c = 4.5f * u, ix = x0, iy = 4 + (tH - sz) / 2f;
+                            float sz = 14 * u, c = 4.5f * u, ix = x0, iy = qS(4) + (tH - sz) / 2f;
                             g.DrawLines(ip, new[] { new PointF(ix, iy + c), new PointF(ix, iy), new PointF(ix + c, iy) });
                             g.DrawLines(ip, new[] { new PointF(ix + sz - c, iy), new PointF(ix + sz, iy), new PointF(ix + sz, iy + c) });
                             g.DrawLines(ip, new[] { new PointF(ix + sz, iy + sz - c), new PointF(ix + sz, iy + sz), new PointF(ix + sz - c, iy + sz) });
@@ -542,16 +546,16 @@ public class frmShowQR : Form
                             g.DrawLine(ip, ix + 2.5f * u, iy + sz / 2, ix + sz - 2.5f * u, iy + sz / 2);
                         }
                         int titleTextH = M(title, tf).Height;
-                        TextRenderer.DrawText(g, title, tf, new Rectangle(x0 + iconW, 4 + (tH - titleTextH) / 2, cw, titleTextH + 1), qNavy, ONE);
-                        if (showHint) drawBlock(hl, hf, 4 + tH + (int)(3 * u), qMuted);
+                        TextRenderer.DrawText(g, title, tf, new Rectangle(x0 + iconW, qS(4) + (tH - titleTextH) / 2, cw, titleTextH + 1), qNavy, ONE);
+                        if (showHint) drawBlock(hl, hf, qS(4) + tH + (int)(3 * u), qMuted);
                         using (Pen sep = new Pen(Color.FromArgb(226, 232, 240)))
                             g.DrawLine(sep, x0, divY, x0 + cw, divY);
                         TextRenderer.DrawText(g, "PAY TO", cf, new Rectangle(x0, payCapY, cw, capH + 1), qMuted, ONE);
                         drawBlock(pl, pf, payY, qNavy);
                         // AMOUNT anchored to the bottom, always complete
-                        int ay = Math.Max(payY + blockH(pl, pf) + (int)(4 * u) + capH, H - 4 - amtH);
+                        int ay = Math.Max(payY + blockH(pl, pf) + (int)(4 * u) + capH, H - qS(4) - amtH);
                         TextRenderer.DrawText(g, "AMOUNT", cf, new Rectangle(x0, ay - capH - (int)(2 * u), cw, capH + 1), qMuted, ONE);
-                        TextRenderer.DrawText(g, amtText, af, new Rectangle(x0, ay, cw + 4, amtH + 1), Color.FromArgb(214, 96, 4), ONE);
+                        TextRenderer.DrawText(g, amtText, af, new Rectangle(x0, ay, cw + qS(4), amtH + 1), Color.FromArgb(214, 96, 4), ONE);
                         break;
                     }
                 }
@@ -583,16 +587,16 @@ public class frmShowQR : Form
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             PointF c0 = qBadgeCentre();
-            float r = qBadgeR + (xState == 1 ? 1f : 0f);                  // hover: grows ~2px
-            float cx = c0.X - xBtn.Left, cy = c0.Y - xBtn.Top + (xState == 2 ? 1f : 0f);
+            float r = qBadgeR + (xState == 1 ? qK : 0f);                  // hover: grows ~2px
+            float cx = c0.X - xBtn.Left, cy = c0.Y - xBtn.Top + (xState == 2 ? qK : 0f);
 
             // soft drop shadow
             if (xState != 2)
             {
                 using (SolidBrush sh = new SolidBrush(Color.FromArgb(28, 0, 0, 0)))
-                    g.FillEllipse(sh, cx - r - 1f, cy - r + 0.5f, (r + 1f) * 2, (r + 1f) * 2);
+                    g.FillEllipse(sh, cx - r - 1f * qK, cy - r + 0.5f * qK, (r + 1f * qK) * 2, (r + 1f * qK) * 2);
                 using (SolidBrush sh = new SolidBrush(Color.FromArgb(46, 0, 0, 0)))
-                    g.FillEllipse(sh, cx - r, cy - r + 1.8f, r * 2, r * 2);
+                    g.FillEllipse(sh, cx - r, cy - r + 1.8f * qK, r * 2, r * 2);
             }
 
             Color ring = xState == 1 ? Color.FromArgb(220, 38, 38) : Color.White;
@@ -661,7 +665,7 @@ public class frmShowQR : Form
         };
         xBtn.MouseUp += (s, xe) =>
         {
-            if (xe.Button == MouseButtons.Left && Rectangle.Inflate(xBtn.ClientRectangle, 4, 4).Contains(xe.Location))
+            if (xe.Button == MouseButtons.Left && Rectangle.Inflate(xBtn.ClientRectangle, qS(4), qS(4)).Contains(xe.Location))
                 qUserClose();
         };
         VisibleChanged += (s, ve) =>
@@ -681,7 +685,7 @@ public class frmShowQR : Form
         bool qStShown = false;
         float qStR = 16f * qDpiK;
         int qStS = (int)Math.Ceiling(qStR * 2f + 12f * qDpiK);           // disc + hover growth + shadow
-        Func<Point> qStCentre = () => new Point(Right - 8, Top + 8);       // screen pixels, like the ticket popup
+        Func<Point> qStCentre = () => new Point(Right - qS(8), Top + qS(8));       // screen pixels, like the ticket popup
         Action qStRender = () =>
         {
             if (!qSticker || qSt == null || qSt.IsDisposed || !qSt.IsHandleCreated) return;
@@ -694,8 +698,8 @@ public class frmShowQR : Form
                         g.Clear(Color.Transparent);
                         g.SmoothingMode = SmoothingMode.AntiAlias;
                         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                        float r = qStR + (qStState == 1 ? 1f : 0f);
-                        float cx = qStS / 2f, cy = qStS / 2f - 1.5f * qDpiK + (qStState == 2 ? 1f : 0f);
+                        float r = qStR + (qStState == 1 ? qK : 0f);
+                        float cx = qStS / 2f, cy = qStS / 2f - 1.5f * qDpiK + (qStState == 2 ? qK : 0f);
                         if (qStState != 2)
                             for (int i = 4; i >= 1; i--)                              // soft drop shadow
                                 using (SolidBrush sh = new SolidBrush(Color.FromArgb(14 + (4 - i) * 10, 0, 0, 0)))
@@ -790,7 +794,7 @@ public class frmShowQR : Form
                 Func<Point, bool> onDisc = p =>
                 {
                     float dx = p.X - qStS / 2f, dy = p.Y - (qStS / 2f - 1.5f * qDpiK);
-                    return dx * dx + dy * dy <= (qStR + 2f) * (qStR + 2f);
+                    return dx * dx + dy * dy <= (qStR + 2f * qK) * (qStR + 2f * qK);
                 };
                 qSt.MouseMove += (s, me) => { int ns = onDisc(me.Location) ? (me.Button == MouseButtons.Left ? 2 : 1) : 0; if (ns != qStState) { qStState = ns; qStRender(); } };
                 qSt.MouseLeave += (s, me) => { if (qStState != 0) { qStState = 0; qStRender(); } };
@@ -816,7 +820,7 @@ public class frmShowQR : Form
             if (qSticker && qSt != null && !qSt.IsDisposed) { Point c = qStCentre(); bc = new PointF(c.X, c.Y - 1.5f * qDpiK); br = qStR; }
             else { PointF lc = qBadgeCentre(); Point sp = PointToScreen(Point.Empty); bc = new PointF(sp.X + lc.X, sp.Y + lc.Y); br = qBadgeR; }
             float ddx = ms.X - bc.X, ddy = ms.Y - bc.Y;
-            bool inside = ddx * ddx + ddy * ddy <= (br + 2f) * (br + 2f);       // circle hit-test
+            bool inside = ddx * ddx + ddy * ddy <= (br + 2f * qK) * (br + 2f * qK);       // circle hit-test
             bool down = (Control.MouseButtons & MouseButtons.Left) != 0;
             if (down && !xPrevDown) xArmed = inside;                             // press must start on the X
             if (!down && xPrevDown && xArmed && inside) { xArmed = false; xPrevDown = false; qUserClose(); return; }
@@ -835,12 +839,12 @@ public class frmShowQR : Form
         {
             if (IsDisposed) return;
             int W = ClientSize.Width, H = ClientSize.Height;
-            int hdr = qHdrH; const int top = 3, bottom = 2, pad = 6; // header holds the badge; minimal clean gaps
-            int side = Math.Max(100, H - hdr - top - bottom);         // white QR card = full available height
-            side = Math.Min(side, Math.Max(100, W - pad * 3 - 140));   // info panel keeps >= ~140px
-            pictureBox1.SetBounds(pad + 3, hdr + top + 3, side - 6, side - 6);
+            int hdr = qHdrH; int top = qS(3), bottom = qS(2), pad = qS(6), in3 = qS(3); // header holds the badge; minimal clean gaps
+            int side = Math.Max(qS(100), H - hdr - top - bottom);         // white QR card = full available height
+            side = Math.Min(side, Math.Max(qS(100), W - pad * 3 - qS(140)));   // info panel keeps >= ~140px
+            pictureBox1.SetBounds(pad + in3, hdr + top + in3, side - 2 * in3, side - 2 * in3);
             int ix = pad + side + pad;
-            label1.SetBounds(ix + 8, hdr + top + 6, Math.Max(60, W - ix - pad - 14), side - 12);
+            label1.SetBounds(ix + qS(8), hdr + top + qS(6), Math.Max(qS(60), W - ix - pad - qS(14)), side - qS(12));
             if (qSticker) xBtn.Visible = false;                         // the corner sticker replaces the in-header badge
             else { xBtn.Visible = true; xBtn.Bounds = qBadgeBox(); }      // fallback: corner patch badge in the header
             xBtn.BringToFront();
@@ -885,6 +889,44 @@ public class frmShowQR : Form
         };
         Shown += (s, se) => qMatch();
         Activated += (s, ae) => qMatch();
+        // Same match once BEFORE the first paint (Load runs before the window becomes visible), so the
+        // popup opens directly on the ticket window instead of jumping there in Shown; then keep it inside
+        // the screen's working area.
+        Load += (s, le) =>
+        {
+            try
+            {
+                Form target = (Owner != null && Owner.Visible) ? Owner : null;
+                if (target == null)
+                {
+                    Point loc = Location;
+                    Point ctr = new Point(Left + Width / 2, Top + Height / 2);
+                    long best = long.MaxValue;
+                    foreach (Form f in Application.OpenForms)
+                    {
+                        if (f == this || f.IsDisposed || !f.Visible || f.WindowState == FormWindowState.Minimized) continue;
+                        Rectangle b = f.Bounds;
+                        if (b.Width < 200 || b.Height < 150) continue;
+                        if (b.Location == loc) { target = f; break; }
+                        if (b.Contains(loc) || b.Contains(ctr))
+                        {
+                            long a = (long)b.Width * b.Height;
+                            if (a < best) { best = a; target = f; }
+                        }
+                    }
+                }
+                Rectangle nb = target != null ? target.Bounds : Bounds;
+                Rectangle wa = Screen.FromRectangle(nb).WorkingArea;
+                if (nb.Width > wa.Width) nb.Width = wa.Width;
+                if (nb.Height > wa.Height) nb.Height = wa.Height;
+                if (nb.Right > wa.Right) nb.X = wa.Right - nb.Width;
+                if (nb.Bottom > wa.Bottom) nb.Y = wa.Bottom - nb.Height;
+                if (nb.X < wa.X) nb.X = wa.X;
+                if (nb.Y < wa.Y) nb.Y = wa.Y;
+                if (Bounds != nb) Bounds = nb;
+            }
+            catch { }
+        };
 
         // Paint custom Express UI
         Paint += ByteNovaPaint;
@@ -923,7 +965,7 @@ public class frmShowQR : Form
         };
         Action<RectangleF, float, Color, Color> card = (r, rad, fill, line) =>
         {
-            using (GraphicsPath sp = round(new RectangleF(r.X, r.Y + 2, r.Width, r.Height), rad))
+            using (GraphicsPath sp = round(new RectangleF(r.X, r.Y + 2 * Math.Max(1f, DeviceDpi / 96f), r.Width, r.Height), rad))
             using (SolidBrush sb = new SolidBrush(Color.FromArgb(40, 30, 64, 120)))
                 g.FillPath(sb, sp);
             using (GraphicsPath p = round(r, rad))
@@ -935,8 +977,9 @@ public class frmShowQR : Form
 
         // ---------------- slim header ribbon (bhagwa + navy underline) ----------------
         float hk = 1f;
-        try { using (Graphics sg = Graphics.FromHwnd(IntPtr.Zero)) hk = Math.Max(1f, sg.DpiX / 96f); } catch { }
-        int hdrH = Math.Max(20, pictureBox1.Top - 6);                  // same header height the layout used
+        hk = Math.Max(1f, DeviceDpi / 96f);                            // the popup's single factor k
+        Func<float, int> hs = v => (int)Math.Round(v * hk);
+        int hdrH = Math.Max(hs(20), pictureBox1.Top - hs(6));                  // same header height the layout used
         Rectangle header = new Rectangle(0, 0, W, hdrH);
         using (LinearGradientBrush hb = new LinearGradientBrush(header,
             Color.FromArgb(214, 96, 4), Color.FromArgb(248, 158, 44), LinearGradientMode.Horizontal))
@@ -944,32 +987,32 @@ public class frmShowQR : Form
         using (SolidBrush gloss = new SolidBrush(Color.FromArgb(22, 255, 255, 255)))
             g.FillRectangle(gloss, 0, 0, W, hdrH / 2);
         using (SolidBrush ul = new SolidBrush(navy))
-            g.FillRectangle(ul, 0, hdrH - 3, W, 3);
+            g.FillRectangle(ul, 0, hdrH - hs(3), W, hs(3));
 
         // QR badge (Lucide "qr-code"-ish) + title
-        RectangleF badge = new RectangleF(7, (hdrH - 3 - 18) / 2f, 18, 18);
+        RectangleF badge = new RectangleF(7 * hk, (hdrH - hs(3) - 18 * hk) / 2f, 18 * hk, 18 * hk);
         using (SolidBrush wb = new SolidBrush(Color.White)) g.FillEllipse(wb, badge);
         using (SolidBrush ib = new SolidBrush(Color.FromArgb(214, 96, 4)))
         {
-            float bx = badge.X + 4.5f, by = badge.Y + 4.5f;
-            g.FillRectangle(ib, bx, by, 3.5f, 3.5f); g.FillRectangle(ib, bx + 5.5f, by, 3.5f, 3.5f);
-            g.FillRectangle(ib, bx, by + 5.5f, 3.5f, 3.5f); g.FillRectangle(ib, bx + 6, by + 6, 2.5f, 2.5f);
+            float bx = badge.X + 4.5f * hk, by = badge.Y + 4.5f * hk, q = 3.5f * hk, o = 5.5f * hk;
+            g.FillRectangle(ib, bx, by, q, q); g.FillRectangle(ib, bx + o, by, q, q);
+            g.FillRectangle(ib, bx, by + o, q, q); g.FillRectangle(ib, bx + 6 * hk, by + 6 * hk, 2.5f * hk, 2.5f * hk);
         }
-        using (Font tf = new Font("Segoe UI Semibold", 9.5f * 4f / 3f, FontStyle.Regular, GraphicsUnit.Pixel))
-            TextRenderer.DrawText(g, "Payment QR", tf, new Rectangle(31, 0, W - 110, hdrH - 3), Color.White,
+        using (Font tf = new Font("Segoe UI Semibold", 9.5f * 4f / 3f * hk, FontStyle.Regular, GraphicsUnit.Pixel))
+            TextRenderer.DrawText(g, "Payment QR", tf, new Rectangle(hs(31), 0, W - hs(110), hdrH - hs(3)), Color.White,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
 
         // UPI pill on the right of the header
-        using (Font pf = new Font("Segoe UI", (7.5f) * 4f / 3f, FontStyle.Bold, GraphicsUnit.Pixel))
+        using (Font pf = new Font("Segoe UI", (7.5f) * 4f / 3f * hk, FontStyle.Bold, GraphicsUnit.Pixel))
         {
             Size ps = TextRenderer.MeasureText(g, "UPI", pf, Size.Empty, TextFormatFlags.NoPadding);
             float bk = 1f;
-            try { using (Graphics sg = Graphics.FromHwnd(IntPtr.Zero)) bk = Math.Max(1f, sg.DpiX / 96f); } catch { }
+            bk = hk;
             bool headerBadge = false;
             foreach (Control hc in Controls) if (hc is PictureBox && hc != pictureBox1 && hc.Visible) headerBadge = true;
-            float pillRight = headerBadge ? W - 3f - 30f * bk - 10f : W - 30f * bk;   // clear of the in-header badge, or of the corner sticker
-            RectangleF pill = new RectangleF(pillRight - (ps.Width + 16), (hdrH - 3 - 16) / 2f, ps.Width + 16, 16);
-            using (GraphicsPath pp = round(pill, 8f))
+            float pillRight = headerBadge ? W - 3f * bk - 30f * bk - 10f * bk : W - 30f * bk;   // clear of the in-header badge, or of the corner sticker
+            RectangleF pill = new RectangleF(pillRight - (ps.Width + 16 * hk), (hdrH - hs(3) - 16 * hk) / 2f, ps.Width + 16 * hk, 16 * hk);
+            using (GraphicsPath pp = round(pill, 8f * hk))
             {
                 using (SolidBrush b = new SolidBrush(Color.FromArgb(48, 255, 255, 255))) g.FillPath(b, pp);
                 using (Pen p = new Pen(Color.FromArgb(110, 255, 255, 255))) g.DrawPath(p, pp);
@@ -980,17 +1023,18 @@ public class frmShowQR : Form
 
         // ---------------- QR card (frames pictureBox1, left) ----------------
         Rectangle pbR = pictureBox1.Bounds;
-        RectangleF qrCard = new RectangleF(pbR.X - 3, pbR.Y - 3, pbR.Width + 6, pbR.Height + 6);
-        card(qrCard, 12, Color.White, Color.FromArgb(220, 228, 241));
+        int in3 = hs(3);                                                // same inset the layout used
+        RectangleF qrCard = new RectangleF(pbR.X - in3, pbR.Y - in3, pbR.Width + 2 * in3, pbR.Height + 2 * in3);
+        card(qrCard, 12 * hk, Color.White, Color.FromArgb(220, 228, 241));
 
         // bhagwa corner brackets hugging the card corners, inside its 3px white padding ring.
         // The code is centred with >= 4 modules of white to the card edge, so a <= 3px bracket
         // stays >= 3 modules away from it (modules are >= 3px).
         {
-            float inset = 1.5f, rr = 12f - inset;
+            float inset = 1.5f * hk, rr = 12f * hk - inset;
             RectangleF c = RectangleF.Inflate(qrCard, -inset, -inset);
-            float bl = Math.Max(16f, Math.Min(34f, c.Width / 7f));
-            using (Pen bp = new Pen(orange, 2.4F))
+            float bl = Math.Max(16f * hk, Math.Min(34f * hk, c.Width / 7f));
+            using (Pen bp = new Pen(orange, 2.4F * hk))
             {
                 bp.StartCap = LineCap.Round; bp.EndCap = LineCap.Round; bp.LineJoin = LineJoin.Round;
                 using (GraphicsPath p = new GraphicsPath())
@@ -1018,14 +1062,14 @@ public class frmShowQR : Form
 
         // ---------------- info card (frames label1, right) ----------------
         Rectangle lbR = label1.Bounds;
-        RectangleF info = new RectangleF(lbR.X - 8, qrCard.Y, lbR.Width + 14, qrCard.Height);
-        card(info, 12, Color.White, Color.FromArgb(253, 186, 116));
+        RectangleF info = new RectangleF(lbR.X - hs(8), qrCard.Y, lbR.Width + hs(14), qrCard.Height);
+        card(info, 12 * hk, Color.White, Color.FromArgb(253, 186, 116));
         using (SolidBrush acc = new SolidBrush(orange))
-            g.FillRectangle(acc, info.X + 1, info.Y + 14, 3, info.Height - 28);
+            g.FillRectangle(acc, info.X + 1, info.Y + 14 * hk, 3 * hk, info.Height - 28 * hk);
 
         // smooth outer border (masks the rounded window edge)
         using (Pen fr = new Pen(Color.FromArgb(178, 196, 226), 1.4F))
-        using (GraphicsPath op = round(new RectangleF(0.7f, 0.7f, W - 1.4f, H - 1.4f), 10))
+        using (GraphicsPath op = round(new RectangleF(0.7f, 0.7f, W - 1.4f, H - 1.4f), 10 * hk))
             g.DrawPath(fr, op);
 
         _ = muted;

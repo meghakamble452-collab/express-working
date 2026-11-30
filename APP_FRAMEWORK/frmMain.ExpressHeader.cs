@@ -428,13 +428,22 @@ namespace APP_FRAMEWORK
                 Rectangle wa = Screen.FromControl(this).WorkingArea;
                 if (wa.Width < 200 || wa.Height < 120) return;
 
-                exK = Math.Max(0.70f, Math.Min(1.25f, wa.Width / 1920f));
+                // ONE scale factor for every custom geometry + pixel font of the header (nothing else scales it:
+                // all children are created at runtime after the designer AutoScale, fonts are GraphicsUnit.Pixel).
+                // At 96 dpi this is exactly the old rule (WorkingArea width / 1920, clamped 0.70 .. 1.25).
+                // At higher dpi the 0.70 floor and 1.25 ceiling are logical (x dpi), and the 1720-unit design
+                // is capped so the whole bar always fits the WorkingArea width (never overflows / hides).
+                float dpiK = ExDpiK();
+                float kk = Math.Max(0.70f * dpiK, wa.Width / 1920f);
+                kk = Math.Min(kk, 1.25f * dpiK);
+                kk = Math.Min(kk, (wa.Width - 20) / 1720f);
+                exK = Math.Max(0.30f, kk);
                 exBarH = ExS(130, exK);   // two rows: brand+top row (64) and nav row (44); hair gap below
 
                 int needW = Math.Min(wa.Width - 20, ExS(1720, exK));
                 int needH = exBarH;
 
-                int w = Math.Max(ClientSize.Width, needW);
+                int w = Math.Min(wa.Width, Math.Max(ClientSize.Width, needW));
                 int h = needH;
                 if (w == ClientSize.Width && h == ClientSize.Height) return;
 
@@ -444,9 +453,21 @@ namespace APP_FRAMEWORK
 
                 if (Bottom > wa.Bottom) Top = wa.Bottom - Height;
                 if (Top < wa.Top) Top = wa.Top;
+                if (Right > wa.Right) Left = Math.Max(wa.Left, wa.Right - Width);
             }
             catch { }
             finally { exFit = false; }
+        }
+
+        // Windows display scale of this form (system-dpi-aware app: 1.0 at 100 %, 1.25 at 125 % ...).
+        private float ExDpiK()
+        {
+            try
+            {
+                float d = DeviceDpi;
+                return d > 0 ? Math.Max(1f, d / 96f) : 1f;
+            }
+            catch { return 1f; }
         }
 
         private void ExFixUserInfoPopup()
@@ -834,6 +855,13 @@ namespace APP_FRAMEWORK
                         b.Bounds = new Rectangle(x, rowY, bw, rowH);
                         x += bw + g2;
                     }
+                }
+
+                if (exTip != null)
+                {
+                    // the tooltip font follows the current scale factor (same cached font object when unchanged)
+                    Font tf = ExCached("Segoe UI Semibold", 11f, FontStyle.Bold, k);
+                    if (!ReferenceEquals(tf, exTipFont)) { exTipFont = tf; exTip.Font = tf; exLastTip = null; }
                 }
 
                 ExApplyAllRegions();

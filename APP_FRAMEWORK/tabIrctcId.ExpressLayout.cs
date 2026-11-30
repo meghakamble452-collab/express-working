@@ -209,6 +209,25 @@ internal partial class tabIrctcId
         if (!c.AutoSize) c.Size = new Size(Math.Max(2, w), Math.Max(2, h));
     }
 
+    // Host-form client size for dpi factor s, kept inside the working area.
+    // Shared with frmAddID.ExFit so both compute the identical final size.
+    internal static Size ExHostClientSize(Rectangle wa, float s)
+    {
+        if (s < 1f) s = 1f;
+        Func<float, int> p = v => { int r = (int)Math.Round(v * s); return r < 1 ? 1 : r; };
+
+        int w = (int)(920 * s);
+        int h = (int)(520 * s);
+        if (w > wa.Width - p(40)) w = wa.Width - p(40);
+        if (h > wa.Height - p(120)) h = wa.Height - p(120);
+        if (w < p(760)) w = Math.Min(p(760), wa.Width - p(20));
+        if (h < p(440)) h = Math.Min(p(440), wa.Height - p(20));
+        return new Size(w, h);
+    }
+
+    // Called from ExPrep (the tab's Load), which runs while the host form is being
+    // created and BEFORE it is first shown: the final size AND the centred position
+    // are applied here, so the window never appears somewhere else first.
     private void ExScaleForm()
     {
         if (exFormScaled) return;
@@ -222,20 +241,20 @@ internal partial class tabIrctcId
         try
         {
             Rectangle wa = Screen.FromControl(f).WorkingArea;
+            Size cs = ExHostClientSize(wa, exS);
 
-            int w = (int)(920 * exS);
-            int h = (int)(520 * exS);
-            if (w > wa.Width - P(40)) w = wa.Width - P(40);
-            if (h > wa.Height - P(120)) h = wa.Height - P(120);
-            if (w < P(760)) w = Math.Min(P(760), wa.Width - P(20));
-            if (h < P(440)) h = Math.Min(P(440), wa.Height - P(20));
-
-            f.MinimumSize = new Size(0, 0);
-            f.ClientSize = new Size(w, h);
-            f.MinimumSize = new Size(w, h);
+            if (f.ClientSize != cs)
+            {
+                f.MinimumSize = new Size(0, 0);
+                f.ClientSize = cs;
+                f.MinimumSize = cs;
+            }
 
             int x = wa.Left + (wa.Width - f.Width) / 2;
-            f.Location = new Point(x, wa.Top + P(16));
+            int y = wa.Top + (wa.Height - f.Height) / 2;
+            if (x < wa.Left) x = wa.Left;
+            if (y < wa.Top) y = wa.Top;
+            f.Location = new Point(x, y);
         }
         catch { }
     }
@@ -443,7 +462,11 @@ internal partial class tabIrctcId
 
         exBuilt = true;
         ExLayout();
-        BeginInvoke(new MethodInvoker(delegate { ExScaleForm(); ExLayout(); }));
+        // size + centre the host form NOW (still hidden); a deferred call ran after the
+        // window was already visible and made it jump.
+        ExScaleForm();
+        ExLayout();
+        BeginInvoke(new MethodInvoker(delegate { ExLayout(); }));
     }
 
     private void ExModeSync()
@@ -1497,26 +1520,9 @@ internal partial class tabIrctcId
         if (Location.X != r.X || Location.Y != r.Y) Location = r.Location;
         if (Width != r.Width || Height != r.Height) Size = r.Size;
 
-        if (!exCentered)
-        {
-            exCentered = true;
-            Timer ct = new Timer();
-            ct.Interval = 500;
-            ct.Tick += delegate
-            {
-                ct.Stop();
-                ct.Dispose();
-                Form hf = FindForm();
-                if (hf == null) return;
-                Rectangle a2 = Screen.FromControl(hf).WorkingArea;
-                int x = a2.Left + (a2.Width - hf.Width) / 2;
-                int y = a2.Top + (a2.Height - hf.Height) / 2;
-                if (x < a2.Left) x = a2.Left;
-                if (y < a2.Top) y = a2.Top;
-                hf.Location = new Point(x, y);
-            };
-            ct.Start();
-        }
+        // The host form is centred once in ExScaleForm before it is shown, so no
+        // delayed re-centring (that 500 ms timer moved the already-visible window).
+        exCentered = true;
     }
     private void ExLayout()
     {

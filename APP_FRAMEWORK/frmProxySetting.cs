@@ -148,15 +148,66 @@ public class frmProxySetting : Form
     private static readonly Color PX_HEAD_L = Color.FromArgb(214, 96, 4);
     private static readonly Color PX_HEAD_R = Color.FromArgb(248, 158, 44);
 
+    // All pixel numbers in this theme are 100% (96 DPI) values; they go through Px()/Pxf() below.
     private const int PX_W = 380, PX_HEAD = 42, PX_FIELD_H = 32, PX_ARROW_W = 22;
+    private const int PX_BASE_H = 480;   // client height of the laid-out popup at 100%
 
-    private readonly Font pxFTitle = new Font("Segoe UI Semibold", 11F);
-    private readonly Font pxFCard = new Font("Segoe UI", 9F, FontStyle.Bold);
-    private readonly Font pxFCaption = new Font("Segoe UI Semibold", 8.25F);
-    private readonly Font pxFField = new Font("Segoe UI", 9.75F);
-    private readonly Font pxFFieldBold = new Font("Segoe UI Semibold", 9.75F);
-    private readonly Font pxFBtn = new Font("Segoe UI Semibold", 9.25F);
-    private readonly Font pxFLabel = new Font("Segoe UI Semibold", 9.75F);
+    private Font pxFTitle = new Font("Segoe UI Semibold", 11F);
+    private Font pxFCard = new Font("Segoe UI", 9F, FontStyle.Bold);
+    private Font pxFCaption = new Font("Segoe UI Semibold", 8.25F);
+    private Font pxFField = new Font("Segoe UI", 9.75F);
+    private Font pxFFieldBold = new Font("Segoe UI Semibold", 9.75F);
+    private Font pxFBtn = new Font("Segoe UI Semibold", 9.25F);
+    private Font pxFLabel = new Font("Segoe UI Semibold", 9.75F);
+
+    // ---- DPI: one scale factor for the whole theme (layout + painting) ----
+    // The app is system-DPI aware, so Windows does not stretch this form: pxK = DeviceDpi / 96,
+    // capped (never below 1) so the popup fits the screen's working area. Fonts are point sizes and
+    // already follow the DPI; they are only re-made when that cap makes pxK smaller than the DPI factor.
+    private float pxK = 1f;
+
+    private int Px(float v) { return (int)Math.Round(v * pxK); }
+
+    private float Pxf(float v) { return v * pxK; }
+
+    // scales the edges (not the width) so right / bottom edges that line up at 100% still line up
+    private Rectangle PxR(int x, int y, int w, int h)
+    {
+        int l = Px(x), t = Px(y);
+        return new Rectangle(l, t, Px(x + w) - l, Px(y + h) - t);
+    }
+
+    private void PxInitScale()
+    {
+        float dpi = DeviceDpi / 96f;
+        float fit = dpi;
+        try
+        {
+            Rectangle wa = Screen.FromPoint(Control.MousePosition).WorkingArea;
+            fit = Math.Min(wa.Width / (PX_W + 24f), wa.Height / (PX_BASE_H + 20f));   // + room for the close sticker
+        }
+        catch { }
+        pxK = Math.Min(dpi, Math.Max(1f, fit));
+
+        float screenDpi = DeviceDpi;
+        try { using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) screenDpi = g.DpiY; } catch { }
+        float fk = pxK * 96f / screenDpi;   // 1 unless the fit cap shrank the popup
+        if (Math.Abs(fk - 1f) < 0.01f) return;
+        pxFTitle = PxReFont(pxFTitle, fk);
+        pxFCard = PxReFont(pxFCard, fk);
+        pxFCaption = PxReFont(pxFCaption, fk);
+        pxFField = PxReFont(pxFField, fk);
+        pxFFieldBold = PxReFont(pxFFieldBold, fk);
+        pxFBtn = PxReFont(pxFBtn, fk);
+        pxFLabel = PxReFont(pxFLabel, fk);
+    }
+
+    private static Font PxReFont(Font f, float fk)
+    {
+        Font n = new Font(f.FontFamily, f.Size * fk, f.Style, f.Unit);
+        f.Dispose();
+        return n;
+    }
 
     private readonly Dictionary<Control, int> pxState = new Dictionary<Control, int>();   // 0 normal, 1 hover, 2 pressed
     private readonly Dictionary<GroupBox, string[]> pxCards = new Dictionary<GroupBox, string[]>();
@@ -169,6 +220,7 @@ public class frmProxySetting : Form
     private void ApplyByteNovaLatestTheme()
     {
         SuspendLayout();
+        PxInitScale();
 
         BackColor = PX_BG;
         ForeColor = PX_TEXT;
@@ -178,7 +230,7 @@ public class frmProxySetting : Form
 
         // ---------- header ribbon ----------
         pnlHeader.Dock = DockStyle.Top;
-        pnlHeader.Height = PX_HEAD;
+        pnlHeader.Height = Px(PX_HEAD);
         pnlHeader.BackColor = PX_HEAD_L;
         pnlHeader.BorderStyle = BorderStyle.None;
         PxBuffer(pnlHeader);
@@ -193,13 +245,13 @@ public class frmProxySetting : Form
         formName.Font = pxFTitle;
         formName.UseCompatibleTextRendering = false;
         formName.TextAlign = ContentAlignment.MiddleLeft;
-        formName.SetBounds(50, 0, 220, PX_HEAD - 3);
+        formName.SetBounds(Px(50), 0, Px(220), Px(PX_HEAD) - Px(3));
 
         btnClose.BackColor = Color.Transparent;
         btnClose.BackgroundImage = null;
         btnClose.Zoom = 0;
         btnClose.Cursor = Cursors.Hand;
-        btnClose.Size = new Size(36, 37);   // round corner badge (30px circle + hover growth + shadow)
+        btnClose.Size = new Size(Px(36), Px(37));   // round corner badge (30px circle + hover growth + shadow)
         btnClose.Paint -= PxClosePaint;
         btnClose.Paint += PxClosePaint;
         btnClose.MouseEnter += delegate { pxCloseHot = true; btnClose.Invalidate(); };
@@ -217,7 +269,7 @@ public class frmProxySetting : Form
 
         // PRIVATE IP : IP + Port / Username + Password / Save
         PxCard(groupBox3, "PRIVATE IP", "Add your own proxy server", "server");
-        groupBox3.SetBounds(x, y, w, 196);
+        groupBox3.Bounds = PxR(x, y, w, 196);
         int inL = 16, inR = w - 16, gap = 10;
         int col2 = inR - 96;                                   // Port column
         PxCaption(label5, "IP Address", inL, 44);
@@ -234,7 +286,7 @@ public class frmProxySetting : Form
 
         // PROXY IP : select + check + delete
         PxCard(groupBox5, "PROXY IP", "Saved proxies", "globe");
-        groupBox5.SetBounds(x, y, w, 96);
+        groupBox5.Bounds = PxR(x, y, w, 96);
         PxButton(btn_delete, inR - 84, 48, 84, 34);
         PxButton(btn_check, inR - 84 - 8 - 88, 48, 88, 34);
         PxCombo(comboIP, inL, 48, (inR - 84 - 8 - 88 - 10) - inL);
@@ -245,24 +297,24 @@ public class frmProxySetting : Form
 
         // PROXY LIMIT : label + value + save
         PxCard(groupBox6, "PROXY LIMIT", "Pairs allowed on one proxy", "gauge");
-        groupBox6.SetBounds(x, y, w, 96);
+        groupBox6.Bounds = PxR(x, y, w, 96);
         label16.AutoSize = false;
         label16.BackColor = Color.Transparent;
         label16.ForeColor = PX_TEXT;
         label16.Font = pxFLabel;
         label16.UseCompatibleTextRendering = false;
         label16.TextAlign = ContentAlignment.MiddleLeft;
-        label16.SetBounds(inL, 48, 150, PX_FIELD_H);
+        label16.Bounds = PxR(inL, 48, 150, PX_FIELD_H);
         PxButton(button2, inR - 96, 48, 96, 34);
         PxField(text_limit, inR - 96 - 10 - 76, 49, 76, "1");
         text_limit.TextAlign = HorizontalAlignment.Center;
         y += 96 + 14;
 
-        ClientSize = new Size(PX_W, y);
+        ClientSize = new Size(Px(PX_W), Px(y));
 
         // Off-form legacy groups / labels: keep them where the designer put them (outside the card area).
         foreach (Control c in new Control[] { groupBox1, groupBox2, groupBox4, label10, label12, label14, checkPrivate })
-            if (c != null && c.Left < PX_W + 20) c.Left = PX_W + 200 + c.Left;
+            if (c != null && c.Left < Px(PX_W + 20)) c.Left = Px(PX_W + 200) + c.Left;
 
         Paint -= PxFormPaint;
         Paint += PxFormPaint;
@@ -291,39 +343,39 @@ public class frmProxySetting : Form
     {
         if (btnClose == null || btnClose.IsDisposed) return;
         // badge centre ~ (W - 19, 19): sits on the header's top-right corner like a patch
-        btnClose.Location = new Point(Math.Max(0, pnlHeader.Width - btnClose.Width - 1), 1);
+        btnClose.Location = new Point(Math.Max(0, pnlHeader.Width - btnClose.Width - Px(1)), Px(1));
         btnClose.BringToFront();
     }
 
     // Round red "X" badge (shared look across popups). Background is painted by the caller.
-    private static void PxCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
+    private void PxCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         // match the header's top-half shine so no square edge shows around the badge
         if (c.Parent != null)
         {
-            int shineH = (c.Parent.Height - 3) / 2 - c.Top;
+            int shineH = (c.Parent.Height - Px(3)) / 2 - c.Top;
             if (shineH > 0)
                 using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
                     g.FillRectangle(shine, 0, 0, c.Width, shineH);
         }
-        float d = 30f + (hot && !down ? 2f : 0f);
-        float cx = c.Width / 2f, cy = (c.Height - 2) / 2f + (down ? 1f : 0f);
+        float d = Pxf(30f + (hot && !down ? 2f : 0f));
+        float cx = c.Width / 2f, cy = (c.Height - Pxf(2)) / 2f + (down ? Pxf(1f) : 0f);
         RectangleF o = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
         if (!down)
         {
             using (SolidBrush s1 = new SolidBrush(Color.FromArgb(38, 0, 0, 0)))
-                g.FillEllipse(s1, o.X - 0.5f, o.Y + 1.5f, o.Width + 1f, o.Height + 1f);
+                g.FillEllipse(s1, o.X - Pxf(0.5f), o.Y + Pxf(1.5f), o.Width + Pxf(1f), o.Height + Pxf(1f));
             using (SolidBrush s2 = new SolidBrush(Color.FromArgb(48, 0, 0, 0)))
-                g.FillEllipse(s2, o.X + 0.5f, o.Y + 1.5f, o.Width - 1f, o.Height - 0.5f);
+                g.FillEllipse(s2, o.X + Pxf(0.5f), o.Y + Pxf(1.5f), o.Width - Pxf(1f), o.Height - Pxf(0.5f));
         }
         Color fill = down ? Color.FromArgb(153, 27, 27) : hot ? Color.White : red;
         Color ring = hot && !down ? red : Color.White;
         Color xc = hot && !down ? red : Color.White;
         using (SolidBrush b = new SolidBrush(fill)) g.FillEllipse(b, o);
-        using (Pen p = new Pen(ring, 2f)) g.DrawEllipse(p, RectangleF.Inflate(o, -1f, -1f));
+        using (Pen p = new Pen(ring, Pxf(2f))) g.DrawEllipse(p, RectangleF.Inflate(o, -Pxf(1f), -Pxf(1f)));
         float h = d * 0.19f;
-        using (Pen x = new Pen(xc, 2.6f))
+        using (Pen x = new Pen(xc, Pxf(2.6f)))
         {
             x.StartCap = LineCap.Round; x.EndCap = LineCap.Round;
             g.DrawLine(x, cx - h, cy - h, cx + h, cy + h);
@@ -360,7 +412,7 @@ public class frmProxySetting : Form
         l.Font = pxFCaption;
         l.UseCompatibleTextRendering = false;
         l.TextAlign = ContentAlignment.MiddleLeft;
-        l.SetBounds(x, y, 140, 16);
+        l.Bounds = PxR(x, y, 140, 16);
     }
 
     // TextBox without border, sitting inside a rounded box painted by the card.
@@ -372,8 +424,9 @@ public class frmProxySetting : Form
         t.ForeColor = PX_TEXT;
         t.Font = pxFField;
         int th = t.PreferredHeight;
-        t.SetBounds(x + 10, y + (PX_FIELD_H - th) / 2, Math.Max(10, w - 20), th);
-        t.Tag = new Rectangle(x, y, w, PX_FIELD_H);
+        Rectangle box = PxR(x, y, w, PX_FIELD_H);
+        t.SetBounds(box.X + Px(10), box.Y + (box.Height - th) / 2, Math.Max(10, box.Width - Px(20)), th);
+        t.Tag = box;
         if (!pxState.ContainsKey(t))
         {
             pxState[t] = 0;
@@ -396,7 +449,7 @@ public class frmProxySetting : Form
     private void PxInvField(Control c)
     {
         if (c == null || c.Parent == null || c.Parent.IsDisposed || !(c.Tag is Rectangle)) return;
-        c.Parent.Invalidate(Rectangle.Inflate((Rectangle)c.Tag, 3, 3));
+        c.Parent.Invalidate(Rectangle.Inflate((Rectangle)c.Tag, Px(3), Px(3)));
     }
 
     private void PxCombo(ComboBox c, int x, int y, int w)
@@ -407,18 +460,19 @@ public class frmProxySetting : Form
         c.ForeColor = PX_TEXT;
         c.Font = pxFField;
         c.DrawMode = DrawMode.OwnerDrawVariable;
-        c.ItemHeight = 18;
+        c.ItemHeight = Px(18);
         c.MaxDropDownItems = 10;
         c.Cursor = Cursors.Hand;
         int ch = c.Height;
-        c.SetBounds(x + 4, y + (PX_FIELD_H - ch) / 2, w - 6, ch);
-        c.Tag = new Rectangle(x, y, w, PX_FIELD_H);
+        Rectangle box = PxR(x, y, w, PX_FIELD_H);
+        c.SetBounds(box.X + Px(4), box.Y + (box.Height - ch) / 2, box.Width - Px(6), ch);
+        c.Tag = box;
         PxComboRegion(c);
         if (!pxState.ContainsKey(c))
         {
             pxState[c] = 0;
             c.DrawItem += PxComboDrawItem;
-            c.MeasureItem += delegate (object s, MeasureItemEventArgs e) { e.ItemHeight = 26; };
+            c.MeasureItem += delegate (object s, MeasureItemEventArgs e) { e.ItemHeight = Px(26); };
             c.SizeChanged += delegate { PxComboRegion(c); };
             c.GotFocus += delegate { PxInvField(c); };
             c.LostFocus += delegate { PxInvField(c); };
@@ -432,8 +486,8 @@ public class frmProxySetting : Form
 
     private void PxComboRegion(ComboBox c)
     {
-        if (c.Width > PX_ARROW_W + 6 && c.Height > 4)
-            c.Region = new Region(new Rectangle(1, 1, c.Width - PX_ARROW_W - 1, c.Height - 2));
+        if (c.Width > Px(PX_ARROW_W + 6) && c.Height > 4)
+            c.Region = new Region(new Rectangle(1, 1, c.Width - Px(PX_ARROW_W) - 1, c.Height - 2));
     }
 
     private void PxFitDropDown(ComboBox c)
@@ -446,8 +500,8 @@ public class frmProxySetting : Form
         }
         catch { }
         Rectangle box = c.Tag is Rectangle ? (Rectangle)c.Tag : c.Bounds;
-        int want = widest + 16 + 30 + SystemInformation.VerticalScrollBarWidth;
-        c.DropDownWidth = Math.Min(480, Math.Max(box.Width, want));
+        int want = widest + Px(16 + 30) + SystemInformation.VerticalScrollBarWidth;
+        c.DropDownWidth = Math.Min(Px(480), Math.Max(box.Width, want));
     }
 
     private void PxButton(Button b, int x, int y, int w, int h)
@@ -462,7 +516,7 @@ public class frmProxySetting : Form
         b.Font = pxFBtn;
         b.Cursor = Cursors.Hand;
         b.Region = null;
-        b.SetBounds(x, y, w, h);
+        b.Bounds = PxR(x, y, w, h);
         if (!pxState.ContainsKey(b))
         {
             pxState[b] = 0;
@@ -500,13 +554,13 @@ public class frmProxySetting : Form
         return p;
     }
 
-    private static void PxFill(Graphics g, RectangleF r, float rad, Color fill, Color border)
+    private void PxFill(Graphics g, RectangleF r, float rad, Color fill, Color border)
     {
         if (r.Width < 1 || r.Height < 1) return;
         using (GraphicsPath p = PxRound(r, rad))
         {
             using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p);
-            if (border.A > 0) using (Pen pen = new Pen(border, 1F)) g.DrawPath(pen, p);
+            if (border.A > 0) using (Pen pen = new Pen(border, Pxf(1F))) g.DrawPath(pen, p);
         }
     }
 
@@ -521,7 +575,8 @@ public class frmProxySetting : Form
         if (ClientSize.Width < 4 || ClientSize.Height < 4) return;
         e.Graphics.Clear(PX_BG);
         using (Pen p = new Pen(PX_FRAME))
-            e.Graphics.DrawRectangle(p, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+            for (int i = 0, fw = Math.Max(1, Px(1)); i < fw; i++)   // 1px frame at 100%, thicker with the DPI
+                e.Graphics.DrawRectangle(p, i, i, ClientSize.Width - 1 - 2 * i, ClientSize.Height - 1 - 2 * i);
     }
 
     private void ByteNovaProxyHeaderPaint(object sender, PaintEventArgs e)
@@ -534,18 +589,18 @@ public class frmProxySetting : Form
         using (LinearGradientBrush bg = new LinearGradientBrush(r, PX_HEAD_L, PX_HEAD_R, LinearGradientMode.Horizontal))
             g.FillRectangle(bg, r);
         using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
-            g.FillRectangle(shine, 0, 0, r.Width, (r.Height - 3) / 2);
+            g.FillRectangle(shine, 0, 0, r.Width, (r.Height - Px(3)) / 2);
         using (SolidBrush navy = new SolidBrush(PX_NAVY))
-            g.FillRectangle(navy, 0, r.Height - 3, r.Width, 3);
+            g.FillRectangle(navy, 0, r.Height - Px(3), r.Width, Px(3));
 
         // icon badge
-        int h = r.Height - 3;
-        Rectangle badge = new Rectangle(12, (h - 28) / 2, 28, 28);
+        int h = r.Height - Px(3);
+        Rectangle badge = new Rectangle(Px(12), (h - Px(28)) / 2, Px(28), Px(28));
         using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0)))
-            g.FillEllipse(sh, badge.X, badge.Y + 1, badge.Width, badge.Height);
+            g.FillEllipse(sh, badge.X, badge.Y + Px(1), badge.Width, badge.Height);
         using (SolidBrush wb = new SolidBrush(Color.White))
             g.FillEllipse(wb, badge);
-        PxIcon(g, "shield", new RectangleF(badge.X + 7, badge.Y + 6, 14, 16), PX_HEAD_L);
+        PxIcon(g, "shield", new RectangleF(badge.X + Pxf(7), badge.Y + Pxf(6), Pxf(14), Pxf(16)), PX_HEAD_L);
     }
 
 
@@ -641,7 +696,7 @@ public class frmProxySetting : Form
             }
             if (Handle == IntPtr.Zero)
             {
-                try { using (Graphics g = Graphics.FromHwnd(owner.Handle)) k = Math.Max(1f, g.DpiX / 96f); }
+                try { k = Math.Max(1f, ((frmProxySetting)owner).pxK); }   // same scale as the popup itself
                 catch { k = 1f; }
                 size = (int)Math.Ceiling(46f * k);          // 32px disc + hover growth + shadow
                 CreateParams cp = new CreateParams();
@@ -832,19 +887,19 @@ public class frmProxySetting : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(PX_BG);   // hides the native group-box frame + caption
 
-        RectangleF card = new RectangleF(0.5f, 0.5f, gb.Width - 2, gb.Height - 3);
-        PxFill(g, new RectangleF(card.X, card.Y + 2, card.Width, card.Height), 10, Color.FromArgb(214, 225, 242), Color.Empty);
-        PxFill(g, card, 10, Color.White, PX_CARD_LINE);
-        PxFill(g, new RectangleF(1, 12, 3.5f, 22), 1.5f, PX_ORANGE, Color.Empty);
+        RectangleF card = new RectangleF(0.5f, 0.5f, gb.Width - Pxf(2), gb.Height - Pxf(3));
+        PxFill(g, new RectangleF(card.X, card.Y + Pxf(2), card.Width, card.Height), Pxf(10), Color.FromArgb(214, 225, 242), Color.Empty);
+        PxFill(g, card, Pxf(10), Color.White, PX_CARD_LINE);
+        PxFill(g, new RectangleF(Pxf(1), Pxf(12), Pxf(3.5f), Pxf(22)), Pxf(1.5f), PX_ORANGE, Color.Empty);
 
         string[] info;
         if (pxCards.TryGetValue(gb, out info))
         {
-            Rectangle ib = new Rectangle(14, 10, 26, 26);
-            PxFill(g, ib, 7, Color.FromArgb(255, 237, 213), Color.Empty);
-            PxIcon(g, info[2], new RectangleF(ib.X + 6, ib.Y + 6, 14, 14), Color.FromArgb(214, 96, 4));
-            TextRenderer.DrawText(g, info[0], pxFCard, new Point(ib.Right + 8, 9), PX_NAVY, TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, info[1], pxFCaption, new Point(ib.Right + 8, 25), PX_MUTED, TextFormatFlags.NoPadding);
+            Rectangle ib = PxR(14, 10, 26, 26);
+            PxFill(g, ib, Pxf(7), Color.FromArgb(255, 237, 213), Color.Empty);
+            PxIcon(g, info[2], new RectangleF(ib.X + Pxf(6), ib.Y + Pxf(6), Pxf(14), Pxf(14)), Color.FromArgb(214, 96, 4));
+            TextRenderer.DrawText(g, info[0], pxFCard, new Point(ib.Right + Px(8), Px(9)), PX_NAVY, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, info[1], pxFCaption, new Point(ib.Right + Px(8), Px(25)), PX_MUTED, TextFormatFlags.NoPadding);
         }
 
         // field + dropdown boxes for the children that carry a box rectangle in Tag
@@ -856,22 +911,23 @@ public class frmProxySetting : Form
             bool hot = c == pxHotField;
             Color line = focus ? PX_BLUE : hot ? PX_ORANGE : PX_FIELD_LINE;
             if (focus)
-                PxFill(g, new RectangleF(b.X - 2.5f, b.Y - 2.5f, b.Width + 4, b.Height + 4), 9, Color.FromArgb(40, PX_BLUE), Color.Empty);
-            PxFill(g, new RectangleF(b.X, b.Y, b.Width - 1, b.Height - 1), 7, c.Enabled ? Color.White : Color.FromArgb(241, 245, 249), line);
+                PxFill(g, new RectangleF(b.X - Pxf(2.5f), b.Y - Pxf(2.5f), b.Width + Pxf(4), b.Height + Pxf(4)), Pxf(9), Color.FromArgb(40, PX_BLUE), Color.Empty);
+            PxFill(g, new RectangleF(b.X, b.Y, b.Width - 1, b.Height - 1), Pxf(7), c.Enabled ? Color.White : Color.FromArgb(241, 245, 249), line);
 
             ComboBox cb = c as ComboBox;
             if (cb != null)
             {
-                int zx = b.Right - PX_ARROW_W - 2;
-                using (Pen sep = new Pen(Color.FromArgb(232, 237, 245)))
-                    g.DrawLine(sep, zx, b.Y + 7, zx, b.Bottom - 8);
-                float ax = zx + PX_ARROW_W / 2f + 1, ay = b.Y + b.Height / 2f;
+                int zx = b.Right - Px(PX_ARROW_W + 2);
+                using (Pen sep = new Pen(Color.FromArgb(232, 237, 245), Pxf(1)))
+                    g.DrawLine(sep, zx, b.Y + Px(7), zx, b.Bottom - Px(8));
+                float ax = zx + Pxf(PX_ARROW_W / 2f + 1), ay = b.Y + b.Height / 2f;
                 bool open = cb.DroppedDown;
-                using (Pen p = new Pen(focus ? PX_BLUE : hot ? PX_ORANGE : PX_MUTED, 1.8F))
+                using (Pen p = new Pen(focus ? PX_BLUE : hot ? PX_ORANGE : PX_MUTED, Pxf(1.8F)))
                 {
                     p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
-                    if (open) g.DrawLines(p, new[] { new PointF(ax - 4, ay + 2), new PointF(ax, ay - 2), new PointF(ax + 4, ay + 2) });
-                    else g.DrawLines(p, new[] { new PointF(ax - 4, ay - 2), new PointF(ax, ay + 2), new PointF(ax + 4, ay - 2) });
+                    float u = Pxf(4), v = Pxf(2);
+                    if (open) g.DrawLines(p, new[] { new PointF(ax - u, ay + v), new PointF(ax, ay - v), new PointF(ax + u, ay + v) });
+                    else g.DrawLines(p, new[] { new PointF(ax - u, ay - v), new PointF(ax, ay + v), new PointF(ax + u, ay - v) });
                 }
             }
         }
@@ -936,7 +992,7 @@ public class frmProxySetting : Form
         if (edit)
         {
             TextRenderer.DrawText(g, text, placeholder ? pxFField : pxFFieldBold,
-                new Rectangle(e.Bounds.X + 6, e.Bounds.Y, e.Bounds.Width - 8, e.Bounds.Height),
+                new Rectangle(e.Bounds.X + Px(6), e.Bounds.Y, e.Bounds.Width - Px(8), e.Bounds.Height),
                 placeholder ? Color.FromArgb(148, 163, 184) : PX_TEXT,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
                 TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
@@ -946,20 +1002,20 @@ public class frmProxySetting : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         if (sel)
         {
-            PxFill(g, new RectangleF(e.Bounds.X + 3, e.Bounds.Y + 2, e.Bounds.Width - 7, e.Bounds.Height - 4), 6, Color.FromArgb(255, 237, 213), Color.Empty);
-            PxFill(g, new RectangleF(e.Bounds.X + 3, e.Bounds.Y + 6, 3, e.Bounds.Height - 12), 1.5f, PX_ORANGE, Color.Empty);
+            PxFill(g, new RectangleF(e.Bounds.X + Pxf(3), e.Bounds.Y + Pxf(2), e.Bounds.Width - Pxf(7), e.Bounds.Height - Pxf(4)), Pxf(6), Color.FromArgb(255, 237, 213), Color.Empty);
+            PxFill(g, new RectangleF(e.Bounds.X + Pxf(3), e.Bounds.Y + Pxf(6), Pxf(3), e.Bounds.Height - Pxf(12)), Pxf(1.5f), PX_ORANGE, Color.Empty);
         }
         Color tc = placeholder ? Color.FromArgb(148, 163, 184) : sel ? Color.FromArgb(154, 52, 18) : current ? PX_BLUE : PX_TEXT;
         TextRenderer.DrawText(g, text, sel || current ? pxFFieldBold : pxFField,
-            new Rectangle(e.Bounds.X + 14, e.Bounds.Y, e.Bounds.Width - 34, e.Bounds.Height), tc,
+            new Rectangle(e.Bounds.X + Px(14), e.Bounds.Y, e.Bounds.Width - Px(34), e.Bounds.Height), tc,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
             TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         if (current && !placeholder)
-            using (Pen t = new Pen(sel ? PX_ORANGE : PX_BLUE, 1.8F))
+            using (Pen t = new Pen(sel ? PX_ORANGE : PX_BLUE, Pxf(1.8F)))
             {
                 t.StartCap = LineCap.Round; t.EndCap = LineCap.Round;
-                float cx = e.Bounds.Right - 15, cy = e.Bounds.Y + e.Bounds.Height / 2f;
-                g.DrawLines(t, new[] { new PointF(cx - 4, cy), new PointF(cx - 1, cy + 3), new PointF(cx + 4, cy - 3) });
+                float cx = e.Bounds.Right - Pxf(15), cy = e.Bounds.Y + e.Bounds.Height / 2f;
+                g.DrawLines(t, new[] { new PointF(cx - Pxf(4), cy), new PointF(cx - Pxf(1), cy + Pxf(3)), new PointF(cx + Pxf(4), cy - Pxf(3)) });
             }
     }
 
@@ -980,12 +1036,12 @@ public class frmProxySetting : Form
 
         int st = PxSt(b);
         bool on = b.Enabled;
-        RectangleF r = new RectangleF(0.5f, st == 2 ? 1.5f : 0.5f, b.Width - 2, b.Height - 3);
+        RectangleF r = new RectangleF(0.5f, st == 2 ? 0.5f + Pxf(1f) : 0.5f, b.Width - Pxf(2), b.Height - Pxf(3));
         Color fg;
         if (kind == 2)
         {
             Color fill = st == 2 ? Color.FromArgb(254, 202, 202) : st == 1 ? Color.FromArgb(254, 226, 226) : Color.FromArgb(254, 242, 242);
-            PxFill(g, r, 8, fill, st == 0 ? Color.FromArgb(252, 165, 165) : PX_RED);
+            PxFill(g, r, Pxf(8), fill, st == 0 ? Color.FromArgb(252, 165, 165) : PX_RED);
             fg = on ? Color.FromArgb(200, 30, 30) : Color.FromArgb(248, 180, 180);
         }
         else
@@ -996,34 +1052,34 @@ public class frmProxySetting : Form
             if (st == 2) { top = PxMix(top, Color.Black, 0.12f); bot = PxMix(bot, Color.Black, 0.15f); }
             if (!on) { top = PxMix(top, Color.White, 0.55f); bot = PxMix(bot, Color.White, 0.55f); }
             if (st != 2 && on)
-                PxFill(g, new RectangleF(r.X, r.Y + 1.5f, r.Width, r.Height), 8, Color.FromArgb(st == 1 ? 80 : 45, bot), Color.Empty);
-            using (GraphicsPath p = PxRound(r, 8))
+                PxFill(g, new RectangleF(r.X, r.Y + Pxf(1.5f), r.Width, r.Height), Pxf(8), Color.FromArgb(st == 1 ? 80 : 45, bot), Color.Empty);
+            using (GraphicsPath p = PxRound(r, Pxf(8)))
             using (LinearGradientBrush lb = new LinearGradientBrush(r, top, bot, LinearGradientMode.Vertical))
                 g.FillPath(lb, p);
             fg = Color.White;
         }
 
         Size ts = TextRenderer.MeasureText(g, label, pxFBtn, Size.Empty, TextFormatFlags.NoPadding);
-        int gw = 14 + 7 + ts.Width;
-        bool withIcon = gw <= r.Width - 10;
+        int gw = Px(14 + 7) + ts.Width;
+        bool withIcon = gw <= r.Width - Px(10);
         if (!withIcon) gw = ts.Width;
         int x = (int)(r.X + (r.Width - gw) / 2);
         int cy = (int)(r.Y + r.Height / 2);
         if (withIcon)
         {
-            PxIcon(g, icon, new RectangleF(x, cy - 7, 14, 14), fg);
-            x += 21;
+            PxIcon(g, icon, new RectangleF(x, cy - Px(7), Pxf(14), Pxf(14)), fg);
+            x += Px(21);
         }
-        TextRenderer.DrawText(g, label, pxFBtn, new Rectangle(x, cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2), fg,
+        TextRenderer.DrawText(g, label, pxFBtn, new Rectangle(x, cy - ts.Height / 2 - Px(1), ts.Width + Px(4), ts.Height + Px(2)), fg,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
-    private static void PxIcon(Graphics g, string kind, RectangleF r, Color c)
+    private void PxIcon(Graphics g, string kind, RectangleF r, Color c)
     {
         SmoothingMode old = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float x = r.X, y = r.Y, w = r.Width, h = r.Height;
-        using (Pen p = new Pen(c, 1.6F))
+        using (Pen p = new Pen(c, Pxf(1.6F)))
         using (SolidBrush b = new SolidBrush(c))
         {
             p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
@@ -1035,17 +1091,17 @@ public class frmProxySetting : Form
                         new PointF(x + w / 2, y), new PointF(x + w, y + h * 0.18f), new PointF(x + w * 0.9f, y + h * 0.62f),
                         new PointF(x + w / 2, y + h), new PointF(x + w * 0.1f, y + h * 0.62f), new PointF(x, y + h * 0.18f)
                     });
-                    using (Pen t = new Pen(Color.White, 1.6F))
+                    using (Pen t = new Pen(Color.White, Pxf(1.6F)))
                     {
                         t.StartCap = LineCap.Round; t.EndCap = LineCap.Round;
                         g.DrawLines(t, new[] { new PointF(x + w * 0.3f, y + h * 0.5f), new PointF(x + w * 0.46f, y + h * 0.65f), new PointF(x + w * 0.72f, y + h * 0.36f) });
                     }
                     break;
                 case "server":
-                    using (GraphicsPath a = PxRound(new RectangleF(x, y, w, h * 0.42f), 2)) g.DrawPath(p, a);
-                    using (GraphicsPath a = PxRound(new RectangleF(x, y + h * 0.58f, w, h * 0.42f), 2)) g.DrawPath(p, a);
-                    g.FillEllipse(b, x + w * 0.72f, y + h * 0.15f, 2.4f, 2.4f);
-                    g.FillEllipse(b, x + w * 0.72f, y + h * 0.73f, 2.4f, 2.4f);
+                    using (GraphicsPath a = PxRound(new RectangleF(x, y, w, h * 0.42f), Pxf(2))) g.DrawPath(p, a);
+                    using (GraphicsPath a = PxRound(new RectangleF(x, y + h * 0.58f, w, h * 0.42f), Pxf(2))) g.DrawPath(p, a);
+                    g.FillEllipse(b, x + w * 0.72f, y + h * 0.15f, Pxf(2.4f), Pxf(2.4f));
+                    g.FillEllipse(b, x + w * 0.72f, y + h * 0.73f, Pxf(2.4f), Pxf(2.4f));
                     break;
                 case "globe":
                     g.DrawEllipse(p, x, y, w, h);
@@ -1055,7 +1111,7 @@ public class frmProxySetting : Form
                 case "gauge":
                     g.DrawArc(p, x, y + h * 0.1f, w, h * 1.2f, 180, 180);
                     g.DrawLine(p, x + w / 2, y + h * 0.7f, x + w * 0.78f, y + h * 0.3f);
-                    g.FillEllipse(b, x + w / 2 - 2, y + h * 0.7f - 2, 4, 4);
+                    g.FillEllipse(b, x + w / 2 - Pxf(2), y + h * 0.7f - Pxf(2), Pxf(4), Pxf(4));
                     break;
                 case "check":
                     g.DrawEllipse(p, x, y, w, h);
@@ -1067,7 +1123,7 @@ public class frmProxySetting : Form
                     g.DrawPolygon(p, new[] { new PointF(x + w * 0.14f, y + h * 0.3f), new PointF(x + w * 0.86f, y + h * 0.3f), new PointF(x + w * 0.76f, y + h), new PointF(x + w * 0.24f, y + h) });
                     break;
                 case "save":
-                    using (GraphicsPath a = PxRound(new RectangleF(x, y, w, h), 2)) g.DrawPath(p, a);
+                    using (GraphicsPath a = PxRound(new RectangleF(x, y, w, h), Pxf(2))) g.DrawPath(p, a);
                     g.DrawRectangle(p, x + w * 0.25f, y, w * 0.5f, h * 0.32f);
                     g.FillRectangle(b, x + w * 0.25f, y + h * 0.6f, w * 0.5f, h * 0.4f);
                     break;

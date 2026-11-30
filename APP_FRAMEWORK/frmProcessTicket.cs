@@ -2079,9 +2079,9 @@ internal class frmProcessTicket : Form
         btnClose.Image = null;
         btnClose.SizeMode = PictureBoxSizeMode.Zoom;
         btnClose.Visible = true;
-        btnClose.Size = new Size(22, 22);
+        btnClose.Size = new Size(XhS(22), XhS(22));
         btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        btnClose.Location = new Point(panel1.ClientSize.Width - btnClose.Width - 5, 3);
+        btnClose.Location = new Point(panel1.ClientSize.Width - btnClose.Width - XhS(5), XhS(3));
         btnClose.BackColor = Color.Transparent;
         btnClose.BackgroundImage = null;
         btnClose.BackgroundImageLayout = ImageLayout.Zoom;
@@ -2102,9 +2102,9 @@ internal class frmProcessTicket : Form
         if (PanelHelder != null)
         {
             PanelHelder.Dock = DockStyle.Top;
-            PanelHelder.Height = XH_HEAD;
+            PanelHelder.Height = XhS(XH_HEAD);
             PanelHelder.BackColor = XH_HEAD_L;
-            PanelHelder.Padding = new Padding(42, 0, 44, 3);
+            PanelHelder.Padding = new Padding(XhS(42), 0, XhS(44), XhS(3));
             try
             {
                 typeof(Control).GetProperty("DoubleBuffered",
@@ -2125,7 +2125,7 @@ internal class frmProcessTicket : Form
             formName.AutoSize = false;
             formName.ForeColor = Color.White;
             formName.BackColor = Color.Transparent;
-            formName.Font = new Font("Segoe UI Semibold", 10.5F);
+            formName.Font = XtArt.FontK(xhFName, XhK);   // 10.5pt at 96 DPI = 14px, x k (pixel font: scaled exactly once)
             formName.TextAlign = ContentAlignment.MiddleLeft;
             formName.UseCompatibleTextRendering = false;
             formName.Padding = new Padding(0, 0, 0, 0);
@@ -2137,7 +2137,7 @@ internal class frmProcessTicket : Form
         if (btnClose != null)
         {
             btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            btnClose.Size = new Size(XH_BADGE_BOX, XH_BADGE_BOX);   // round corner badge + shadow room
+            btnClose.Size = new Size(XhS(XH_BADGE_BOX), XhS(XH_BADGE_BOX));   // round corner badge + shadow room
             btnClose.BackColor = Color.Transparent;
             btnClose.Image = null;
             btnClose.ImageActive = null;
@@ -2161,18 +2161,20 @@ internal class frmProcessTicket : Form
         // Body begins below the header.
         if (pnl != null)
         {
-            pnl.Top = XH_HEAD;
-            pnl.Left = 2;
+            pnl.Top = XhS(XH_HEAD);
+            pnl.Left = XhS(2);
             pnl.BackColor = XH_BG;
         }
 
         if (panel1 != null)
         {
             panel1.BackColor = XH_FRAME;
+            panel1.Width = XhS(3);          // right frame strip, k-scaled once
         }
         if (panel2 != null)
         {
             panel2.BackColor = XH_FRAME;
+            panel2.Height = XhS(3);         // bottom frame strip
         }
 
         ResumeLayout(true);
@@ -2200,7 +2202,14 @@ internal class frmProcessTicket : Form
     private static readonly Color XH_NAVY = Color.FromArgb(15, 42, 92);
     private const int XH_HEAD = 39;   // 36px band (30px close badge + 3px margins) + 3px navy underline
     private bool xhCloseHot, xhCloseDown;
-    private readonly Font xhFInfo = new Font("Segoe UI Semibold", 9F);
+    // Header fonts are 96-DPI PIXEL fonts (9pt = 12px, 10.5pt = 14px) so they scale exactly once, by k.
+    private readonly Font xhFInfo = new Font("Segoe UI Semibold", 12f, FontStyle.Regular, GraphicsUnit.Pixel);
+    private readonly Font xhFName = new Font("Segoe UI Semibold", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+
+    // ONE scale factor for this window: k = DeviceDpi / 96 (all XH_* values are 96-DPI pixels).
+    private float xhK;
+    private float XhK { get { if (xhK <= 0f) xhK = XtArt.Dpi(this); return xhK; } }
+    private int XhS(int v) { return XtArt.S(v, XhK); }
 
     // Close button = round red badge in the header's top-right corner: 30px disc, 3px from the top
     // and right edges, vertically centred in the band above the underline (box = disc + shadow room).
@@ -2209,10 +2218,11 @@ internal class frmProcessTicket : Form
     private void XhPlaceClose(object sender, EventArgs e)
     {
         if (btnClose == null || btnClose.IsDisposed || PanelHelder == null) return;
-        if (btnClose.Width != XH_BADGE_BOX || btnClose.Height != XH_BADGE_BOX)
-            btnClose.Size = new Size(XH_BADGE_BOX, XH_BADGE_BOX);
-        btnClose.Location = new Point(Math.Max(0, PanelHelder.Width - XH_BADGE_BOX),
-            Math.Max(0, (PanelHelder.Height - 3 - XH_BADGE_BOX) / 2));
+        int box = XhS(XH_BADGE_BOX);
+        if (btnClose.Width != box || btnClose.Height != box)
+            btnClose.Size = new Size(box, box);
+        btnClose.Location = new Point(Math.Max(0, PanelHelder.Width - box),
+            Math.Max(0, (PanelHelder.Height - XhS(3) - box) / 2));
         btnClose.BringToFront();
     }
 
@@ -2308,8 +2318,7 @@ internal class frmProcessTicket : Form
             }
             if (Handle == IntPtr.Zero)
             {
-                try { using (Graphics g = Graphics.FromHwnd(owner.Handle)) k = Math.Max(1f, g.DpiX / 96f); }
-                catch { k = 1f; }
+                k = XtArt.Dpi(owner);   // same single factor as the popup itself
                 size = (int)Math.Ceiling(46f * k);          // 32px disc + hover growth + shadow
                 CreateParams cp = new CreateParams();
                 cp.Caption = "";
@@ -2521,18 +2530,24 @@ internal class frmProcessTicket : Form
 
         Graphics g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        Rectangle r = new Rectangle(0, 0, c.Width, c.Height);
+        // painted in 96-DPI logical pixels under the k transform (cw x ch = logical panel size)
+        float k = XhK;
+        GraphicsState xs = XtArt.Begin(g, k);
+        try
+        {
+        int cw = (int)Math.Round(c.Width / k), ch = (int)Math.Round(c.Height / k);
+        Rectangle r = new Rectangle(0, 0, cw, ch);
 
         // Theme ribbon: deep blue -> blue, bhagwa underline (no purple).
         using (LinearGradientBrush b = new LinearGradientBrush(r, XH_HEAD_L, XH_HEAD_R, LinearGradientMode.Horizontal))
             g.FillRectangle(b, r);
         using (SolidBrush shine = new SolidBrush(Color.FromArgb(18, 255, 255, 255)))
-            g.FillRectangle(shine, 0, 0, c.Width, (c.Height - 3) / 2);
+            g.FillRectangle(shine, 0, 0, cw, (ch - 3) / 2);
         using (SolidBrush o = new SolidBrush(XH_NAVY))
-            g.FillRectangle(o, 0, c.Height - 3, c.Width, 3);
+            g.FillRectangle(o, 0, ch - 3, cw, 3);
 
         // Login / browser icon on a white badge.
-        int h = c.Height - 3;
+        int h = ch - 3;
         Rectangle badge = new Rectangle(9, (h - 26) / 2, 26, 26);
         using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0)))
             g.FillEllipse(sh, badge.X, badge.Y + 1, badge.Width, badge.Height);
@@ -2542,15 +2557,15 @@ internal class frmProcessTicket : Form
 
         // Ticket name is the formName label; Train | Date | Quota | Class sits beside it in a glass pill.
         string ticketName = (formName != null) ? formName.Text : string.Empty;
-        Font nameFont = formName != null ? formName.Font : xhFInfo;
-        Size ns = TextRenderer.MeasureText(g, ticketName, nameFont, Size.Empty, TextFormatFlags.NoPadding);
+        Font nameFont = formName != null ? xhFName : xhFInfo;   // logical twin of formName.Font
+        Size ns = XtArt.Measure(g, ticketName, nameFont, Size.Empty, TextFormatFlags.NoPadding);
         string info = _byteNovaHeaderJourneyInfo ?? "";
         if (info.Length > 0)
         {
-            int px = c.Padding.Left + ns.Width + 10;
+            int px = (int)Math.Round(c.Padding.Left / k) + ns.Width + 10;
             // leave room for the corner sticker (it covers the header's top-right corner)
-            int maxRight = (btnClose != null && btnClose.Visible ? btnClose.Left : c.Width - 26) - 8;
-            Size isz = TextRenderer.MeasureText(g, info, xhFInfo, Size.Empty, TextFormatFlags.NoPadding);
+            int maxRight = (btnClose != null && btnClose.Visible ? (int)Math.Round(btnClose.Left / k) : cw - 26) - 8;
+            Size isz = XtArt.Measure(g, info, xhFInfo, Size.Empty, TextFormatFlags.NoPadding);
             int pw = Math.Min(isz.Width + 18, Math.Max(0, maxRight - px));
             if (pw > 24)
             {
@@ -2560,11 +2575,13 @@ internal class frmProcessTicket : Form
                     using (SolidBrush pb = new SolidBrush(Color.FromArgb(42, 255, 255, 255))) g.FillPath(pb, pp);
                     using (Pen pen = new Pen(Color.FromArgb(70, 255, 255, 255))) g.DrawPath(pen, pp);
                 }
-                TextRenderer.DrawText(g, info, xhFInfo, new Rectangle(pill.X + 9, pill.Y, pill.Width - 14, pill.Height),
+                XtArt.Text(g, info, xhFInfo, new Rectangle(pill.X + 9, pill.Y, pill.Width - 14, pill.Height),
                     Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
                     TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             }
         }
+        }
+        finally { XtArt.End(g, xs); }
     }
 
     private void DrawByteNovaHeaderLoginIcon(Graphics g, Rectangle r, string app)
@@ -2655,15 +2672,18 @@ internal class frmProcessTicket : Form
         Rectangle pr = new Rectangle(-c.Left, -c.Top, pw, ph);
         using (LinearGradientBrush bg = new LinearGradientBrush(pr, XH_HEAD_L, XH_HEAD_R, LinearGradientMode.Horizontal))
             g.FillRectangle(bg, 0, 0, c.Width, c.Height);
+        int u3 = XhS(3);
         using (SolidBrush shine = new SolidBrush(Color.FromArgb(18, 255, 255, 255)))
-            g.FillRectangle(shine, 0, 0, c.Width, Math.Max(0, (ph - 3) / 2 - c.Top));
-        int uy = ph - 3 - c.Top;
+            g.FillRectangle(shine, 0, 0, c.Width, Math.Max(0, (ph - u3) / 2 - c.Top));
+        int uy = ph - u3 - c.Top;
         if (uy < c.Height)
             using (SolidBrush nb = new SolidBrush(XH_NAVY))
-                g.FillRectangle(nb, 0, uy, c.Width, 3);
+                g.FillRectangle(nb, 0, uy, c.Width, u3);
 
-        // Round red badge patched on the corner.
-        XhDrawBadge(g, Math.Min(c.Width, c.Height), xhCloseHot, xhCloseDown);
+        // Round red badge patched on the corner (logical 36px box under the k transform).
+        GraphicsState xs = XtArt.Begin(g, XhK);
+        try { XhDrawBadge(g, (int)Math.Round(Math.Min(c.Width, c.Height) / XhK), xhCloseHot, xhCloseDown); }
+        finally { XtArt.End(g, xs); }
     }
 
     protected override void Dispose(bool disposing)

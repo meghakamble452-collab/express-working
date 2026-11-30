@@ -785,14 +785,50 @@ internal class frmManageTicket : Form
     private static readonly string[] MT_HEADS = { "#", "TICKET", "FROM", "TO", "JOURNEY", "QUOTA", "CLASS", "SLOT", "WEB", "APP" };
     private static readonly int[] MT_COLW = { 40, 104, 62, 62, 86, 50, 52, 84, 60, 60, 70, 70, 62, 72 };
 
-    private readonly Font mtFHead = new Font("Segoe UI", 8F, FontStyle.Bold);
-    private readonly Font mtFCell = new Font("Segoe UI", 9F);
-    private readonly Font mtFSemi = new Font("Segoe UI Semibold", 9F);
-    private readonly Font mtFBold = new Font("Segoe UI", 9F, FontStyle.Bold);
-    private readonly Font mtFPill = new Font("Segoe UI", 8F, FontStyle.Bold);
-    private readonly Font mtFTitle = new Font("Segoe UI Semibold", 13F);
-    private readonly Font mtFSub = new Font("Segoe UI", 8.5F);
-    private readonly Font mtFBtn = new Font("Segoe UI Semibold", 9.5F);
+    // fonts are in points, so Windows already draws them DPI-sized; they are only re-made (smaller)
+    // when the popup had to be shrunk to fit a small screen (see MtComputeScale)
+    private Font mtFHead = new Font("Segoe UI", 8F, FontStyle.Bold);
+    private Font mtFCell = new Font("Segoe UI", 9F);
+    private Font mtFSemi = new Font("Segoe UI Semibold", 9F);
+    private Font mtFBold = new Font("Segoe UI", 9F, FontStyle.Bold);
+    private Font mtFPill = new Font("Segoe UI", 8F, FontStyle.Bold);
+    private Font mtFTitle = new Font("Segoe UI Semibold", 13F);
+    private Font mtFSub = new Font("Segoe UI", 8.5F);
+    private Font mtFBtn = new Font("Segoe UI Semibold", 9.5F);
+
+    // ---- DPI scaling ----
+    // The app is DPI-aware, so Windows does not stretch this popup: every pixel number of the design
+    // (written for 100%) goes through MtS(). mtK = DeviceDpi / 96 (the factor the designer layout was auto-scaled by),
+    // reduced only when the scaled popup would not fit the screen's working area.
+    private float mtK = 1f;
+    private float mtFontK = 1f;   // mtK / DPI factor: 1 unless the popup was shrunk to fit
+
+    private int MtS(int v) { return (int)Math.Round(v * mtK); }
+    private float MtSf(float v) { return v * mtK; }
+
+    private void MtComputeScale()
+    {
+        float dpiK = DeviceDpi / 96f;   // system DPI (the app is system-DPI-aware)
+        if (dpiK <= 0f || float.IsNaN(dpiK)) dpiK = 1f;
+        Rectangle wa = Screen.FromControl(this).WorkingArea;
+        // room for the close sticker that sits half outside the top-right corner
+        float room = 32f * dpiK;
+        float fit = Math.Min((wa.Width - room) / MT_W, (wa.Height - room) / MT_H);
+        mtK = Math.Max(Math.Min(1f, dpiK), Math.Min(dpiK, fit));
+        mtFontK = mtK / dpiK;
+        if (mtFontK < 0.999f)
+        {
+            mtFHead = MtFontFit(mtFHead); mtFCell = MtFontFit(mtFCell); mtFSemi = MtFontFit(mtFSemi);
+            mtFBold = MtFontFit(mtFBold); mtFPill = MtFontFit(mtFPill); mtFTitle = MtFontFit(mtFTitle);
+            mtFSub = MtFontFit(mtFSub); mtFBtn = MtFontFit(mtFBtn);
+        }
+        else mtFontK = 1f;
+    }
+
+    private Font MtFontFit(Font f)
+    {
+        return new Font(f.FontFamily, f.SizeInPoints * mtFontK, f.Style, GraphicsUnit.Point);
+    }
 
     private Rectangle mtCard;
     private int mtHotRow = -1, mtHotCol = -1, mtDownRow = -1, mtDownCol = -1;
@@ -803,17 +839,19 @@ internal class frmManageTicket : Form
     private void ApplyByteNovaNovaStyle()
     {
         SuspendLayout();
+        MtComputeScale();
+        int W = MtS(MT_W), H = MtS(MT_H), M = MtS(MT_M), HEAD = MtS(MT_HEAD);
 
         FormBorderStyle = FormBorderStyle.None;
         DoubleBuffered = true;
         BackColor = MT_BG;
         ForeColor = MT_TEXT;
         Padding = new Padding(0);
-        ClientSize = new Size(MT_W, MT_H);
+        ClientSize = new Size(W, H);
 
         // ---- header ----
         pnlHeader.Dock = DockStyle.Top;
-        pnlHeader.Height = MT_HEAD;
+        pnlHeader.Height = HEAD;
         pnlHeader.BackColor = MT_HEAD_L;
         MtBuffer(pnlHeader);
         pnlHeader.Paint -= MtHeaderPaint;
@@ -827,7 +865,7 @@ internal class frmManageTicket : Form
         btnClose.BackColor = Color.Transparent;
         btnClose.Cursor = Cursors.Hand;
         btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        btnClose.Size = new Size(CB_BOX, CB_BOX);    // round red badge patched on the top-right corner
+        btnClose.Size = new Size(MtS(CB_BOX), MtS(CB_BOX));    // round red badge patched on the top-right corner
         pnlHeader.Resize -= MtPlaceClose;
         pnlHeader.Resize += MtPlaceClose;
         MtPlaceClose(null, EventArgs.Empty);
@@ -846,9 +884,9 @@ internal class frmManageTicket : Form
             closeSticker = ExpressCloseSticker.Attach(this, delegate { if (!btnClose.IsDisposed) InvokeOnClick(btnClose, EventArgs.Empty); });
 
         // ---- table card ----
-        mtCard = new Rectangle(MT_M, MT_HEAD + 12, MT_W - MT_M * 2, MT_H - MT_HEAD - 12 - 70);
+        mtCard = new Rectangle(M, HEAD + MtS(12), W - M * 2, H - HEAD - MtS(12) - MtS(70));
         grdUsers.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        grdUsers.SetBounds(mtCard.X + 8, mtCard.Y + 8, mtCard.Width - 16, mtCard.Height - 16);
+        grdUsers.SetBounds(mtCard.X + MtS(8), mtCard.Y + MtS(8), mtCard.Width - MtS(16), mtCard.Height - MtS(16));
         MtBuffer(grdUsers);
         grdUsers.BorderStyle = BorderStyle.None;
         grdUsers.BackgroundColor = Color.White;
@@ -858,9 +896,9 @@ internal class frmManageTicket : Form
         grdUsers.RowHeadersVisible = false;
         grdUsers.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         grdUsers.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        grdUsers.ColumnHeadersHeight = 38;
+        grdUsers.ColumnHeadersHeight = MtS(38);
         grdUsers.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
-        grdUsers.RowTemplate.Height = 42;
+        grdUsers.RowTemplate.Height = MtS(42);
         grdUsers.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
         grdUsers.ScrollBars = ScrollBars.Vertical;
         grdUsers.SelectionMode = DataGridViewSelectionMode.CellSelect;
@@ -888,7 +926,7 @@ internal class frmManageTicket : Form
                 ? DataGridViewAutoSizeColumnMode.Fill
                 : DataGridViewAutoSizeColumnMode.None;
             col.MinimumWidth = 8;
-            if (i < MT_COLW.Length) col.Width = MT_COLW[i];
+            if (i < MT_COLW.Length) col.Width = MtS(MT_COLW[i]);
             col.SortMode = DataGridViewColumnSortMode.NotSortable;
 
             DataGridViewComboBoxColumn cc = col as DataGridViewComboBoxColumn;
@@ -904,7 +942,7 @@ internal class frmManageTicket : Form
             DataGridViewButtonColumn bc = col as DataGridViewButtonColumn;
             if (bc != null) bc.FlatStyle = FlatStyle.Flat;
         }
-        if (grdUsers.Columns.Count > 0) grdUsers.Columns[grdUsers.Columns.Count - 1].MinimumWidth = 60;
+        if (grdUsers.Columns.Count > 0) grdUsers.Columns[grdUsers.Columns.Count - 1].MinimumWidth = MtS(60);
 
         grdUsers.CellPainting -= MtCellPaint;
         grdUsers.CellPainting += MtCellPaint;
@@ -919,8 +957,9 @@ internal class frmManageTicket : Form
         grdUsers.EditingControlShowing += MtEditingShowing;
 
         // ---- footer buttons ----
-        MtFooterButton(btnDeleteAll, new Rectangle(MT_W - MT_M - 184 - 12 - 132, mtCard.Bottom + 17, 132, 36));
-        MtFooterButton(btnSubmitAll, new Rectangle(MT_W - MT_M - 184, mtCard.Bottom + 17, 184, 36));
+        int fy = mtCard.Bottom + MtS(17), fh = MtS(36), bwOpen = MtS(184), bwDel = MtS(132);
+        MtFooterButton(btnDeleteAll, new Rectangle(W - M - bwOpen - MtS(12) - bwDel, fy, bwDel, fh));
+        MtFooterButton(btnSubmitAll, new Rectangle(W - M - bwOpen, fy, bwOpen, fh));
 
         // Old helper buttons stay hidden (they are called from the table's buttons).
         if (btnSubmit != null) btnSubmit.Visible = false;
@@ -930,7 +969,7 @@ internal class frmManageTicket : Form
         // These were outside the old (small) form; keep them out of sight in the bigger one too.
         // Moved, not hidden, so their existing behaviour (Checked, PerformClick, etc.) stays the same.
         foreach (Control c in new Control[] { label5, chkAutoWEB, chkAutoAPP, grpOpen, panel1, label2 })
-            if (c != null) c.Location = new Point(MT_W + 60, c.Top);
+            if (c != null) c.Location = new Point(W + MtS(60), c.Top);
 
         Paint -= MtFormPaint;
         Paint += MtFormPaint;
@@ -957,8 +996,9 @@ internal class frmManageTicket : Form
         if (btnClose == null || btnClose.IsDisposed || pnlHeader == null) return;
         // badge centre sits ~19px in from the top-right corner (patch on the corner), fully inside the header
         int w = pnlHeader.Width > 0 ? pnlHeader.Width : ClientSize.Width;
-        btnClose.Size = new Size(CB_BOX, CB_BOX);
-        btnClose.Location = new Point(Math.Max(0, w - CB_BOX), CB_TOP);
+        int box = MtS(CB_BOX);
+        btnClose.Size = new Size(box, box);
+        btnClose.Location = new Point(Math.Max(0, w - box), MtS(CB_TOP));
         btnClose.BringToFront();
     }
 
@@ -1027,19 +1067,19 @@ internal class frmManageTicket : Form
         g.Clear(MT_BG);
 
         // table card with a soft shadow
-        RectangleF sh = new RectangleF(mtCard.X, mtCard.Y + 2, mtCard.Width - 1, mtCard.Height - 1);
-        MtFill(g, sh, 12, Color.FromArgb(214, 225, 242), Color.Empty);
-        MtFill(g, new RectangleF(mtCard.X, mtCard.Y, mtCard.Width - 1, mtCard.Height - 1), 12, Color.White, Color.FromArgb(214, 224, 240));
+        RectangleF sh = new RectangleF(mtCard.X, mtCard.Y + MtS(2), mtCard.Width - 1, mtCard.Height - 1);
+        MtFill(g, sh, MtS(12), Color.FromArgb(214, 225, 242), Color.Empty);
+        MtFill(g, new RectangleF(mtCard.X, mtCard.Y, mtCard.Width - 1, mtCard.Height - 1), MtS(12), Color.White, Color.FromArgb(214, 224, 240));
 
         // footer help text
-        int y = mtCard.Bottom + 17;
-        Rectangle ic = new Rectangle(MT_M + 4, y + 3, 14, 14);
+        int y = mtCard.Bottom + MtS(17);
+        Rectangle ic = new Rectangle(MtS(MT_M) + MtS(4), y + MtS(3), MtS(14), MtS(14));
         MtIcon(g, "info", ic, MT_BLUE);
         TextRenderer.DrawText(g, "Choose the Slot and how many Web / App pairs to open, then press Open or Login.",
-            mtFSub, new Rectangle(ic.Right + 8, y, 560, 20), MT_TEXT,
+            mtFSub, new Rectangle(ic.Right + MtS(8), y, MtS(560), MtS(20)), MT_TEXT,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         TextRenderer.DrawText(g, "Delete removes the ticket and its passengers permanently.",
-            mtFSub, new Rectangle(ic.Right + 8, y + 18, 560, 18), MT_MUTED,
+            mtFSub, new Rectangle(ic.Right + MtS(8), y + MtS(18), MtS(560), MtS(18)), MT_MUTED,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
         using (Pen p = new Pen(Color.FromArgb(178, 196, 226), 1F))
@@ -1056,30 +1096,32 @@ internal class frmManageTicket : Form
         Rectangle r = new Rectangle(0, 0, c.Width, c.Height);
         using (LinearGradientBrush bg = new LinearGradientBrush(r, MT_HEAD_L, MT_HEAD_R, LinearGradientMode.Horizontal))
             g.FillRectangle(bg, r);
+        int bar = MtS(3);
         using (SolidBrush o = new SolidBrush(MT_ORANGE))
-            g.FillRectangle(o, 0, c.Height - 3, c.Width, 3);
+            g.FillRectangle(o, 0, c.Height - bar, c.Width, bar);
 
-        int h = c.Height - 3;
-        Rectangle ib = new Rectangle(MT_M + 2, (h - 38) / 2, 38, 38);
-        MtFill(g, ib, 10, Color.FromArgb(40, 255, 255, 255), Color.FromArgb(70, 255, 255, 255));
-        MtIcon(g, "ticket", new Rectangle(ib.X + 9, ib.Y + 11, 20, 16), MT_ORANGE);
+        int h = c.Height - bar;
+        int ibs = MtS(38);
+        Rectangle ib = new Rectangle(MtS(MT_M) + MtS(2), (h - ibs) / 2, ibs, ibs);
+        MtFill(g, ib, MtS(10), Color.FromArgb(40, 255, 255, 255), Color.FromArgb(70, 255, 255, 255));
+        MtIcon(g, "ticket", new Rectangle(ib.X + MtS(9), ib.Y + MtS(11), MtS(20), MtS(16)), MT_ORANGE);
 
-        int tx = ib.Right + 12;
+        int tx = ib.Right + MtS(12);
         string title = "Saved Tickets";
         Size ts = TextRenderer.MeasureText(g, title, mtFTitle, Size.Empty, TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(g, title, mtFTitle, new Point(tx, ib.Y - 1), Color.White, TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(g, title, mtFTitle, new Point(tx, ib.Y - MtS(1)), Color.White, TextFormatFlags.NoPadding);
 
         string cnt = (lblCount != null ? lblCount.Text : "0").Trim();
         int n;
         string pill = cnt + (int.TryParse(cnt, out n) && n == 1 ? " Ticket" : " Tickets");
         Size ps = TextRenderer.MeasureText(g, pill, mtFPill, Size.Empty, TextFormatFlags.NoPadding);
-        Rectangle pr = new Rectangle(tx + ts.Width + 10, ib.Y + 2, ps.Width + 18, 20);
-        MtFill(g, pr, 10, MT_ORANGE, Color.Empty);
+        Rectangle pr = new Rectangle(tx + ts.Width + MtS(10), ib.Y + MtS(2), ps.Width + MtS(18), MtS(20));
+        MtFill(g, pr, MtS(10), MT_ORANGE, Color.Empty);
         TextRenderer.DrawText(g, pill, mtFPill, pr, Color.White,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         TextRenderer.DrawText(g, "Open, login, edit or delete any saved ticket", mtFSub,
-            new Point(tx + 1, ib.Y + 23), Color.FromArgb(205, 220, 247), TextFormatFlags.NoPadding);
+            new Point(tx + MtS(1), ib.Y + MtS(23)), Color.FromArgb(205, 220, 247), TextFormatFlags.NoPadding);
     }
 
     private void MtClosePaint(object sender, PaintEventArgs e)
@@ -1097,6 +1139,7 @@ internal class frmManageTicket : Form
             new Rectangle(-c.Left, -c.Top, pw, ph), MT_HEAD_L, MT_HEAD_R, LinearGradientMode.Horizontal))
             g.FillRectangle(bg, 0, 0, c.Width, c.Height);
 
+        if (mtK != 1f) g.ScaleTransform(mtK, mtK);   // badge geometry is drawn in 100% units
         CbDrawCloseBadge(g, mtCloseHot, mtCloseDown);
     }
 
@@ -1155,7 +1198,8 @@ internal class frmManageTicket : Form
         int st;
         if (!mtBtnState.TryGetValue(b, out st)) st = 0;
         bool primary = b == btnSubmitAll;
-        RectangleF r = new RectangleF(0.5f, st == 2 ? 1.5f : 0.5f, b.Width - 2, b.Height - 3);
+        int rad = MtS(8);
+        RectangleF r = new RectangleF(0.5f, st == 2 ? 0.5f + MtS(1) : 0.5f, b.Width - 2, b.Height - 1 - MtS(2));
 
         Color fg;
         string icon, text;
@@ -1164,8 +1208,8 @@ internal class frmManageTicket : Form
             Color top = Color.FromArgb(251, 166, 60), bot = Color.FromArgb(234, 124, 10);
             if (st == 1) { top = MtMix(top, Color.White, 0.12f); bot = MtMix(bot, Color.White, 0.08f); }
             if (st == 2) { top = MtMix(top, Color.Black, 0.10f); bot = MtMix(bot, Color.Black, 0.12f); }
-            if (st != 2) MtFill(g, new RectangleF(r.X, r.Y + 2, r.Width, r.Height), 8, Color.FromArgb(60, 194, 100, 8), Color.Empty);
-            using (GraphicsPath p = MtRound(r, 8))
+            if (st != 2) MtFill(g, new RectangleF(r.X, r.Y + MtS(2), r.Width, r.Height), rad, Color.FromArgb(60, 194, 100, 8), Color.Empty);
+            using (GraphicsPath p = MtRound(r, rad))
             using (LinearGradientBrush lb = new LinearGradientBrush(r, top, bot, LinearGradientMode.Vertical))
             {
                 g.FillPath(lb, p);
@@ -1176,16 +1220,17 @@ internal class frmManageTicket : Form
         else
         {
             Color fill = st == 2 ? Color.FromArgb(254, 226, 226) : st == 1 ? Color.FromArgb(254, 242, 242) : Color.White;
-            MtFill(g, r, 8, fill, st == 0 ? Color.FromArgb(252, 165, 165) : Color.FromArgb(239, 68, 68));
+            MtFill(g, r, rad, fill, st == 0 ? Color.FromArgb(252, 165, 165) : Color.FromArgb(239, 68, 68));
             fg = Color.FromArgb(220, 38, 38); icon = "trash"; text = "Delete All";
         }
 
         Size ts = TextRenderer.MeasureText(g, text, mtFBtn, Size.Empty, TextFormatFlags.NoPadding);
-        int gw = 14 + 8 + ts.Width;
+        int isz = MtS(14), igap = MtS(8);
+        int gw = isz + igap + ts.Width;
         int x = (int)(r.X + (r.Width - gw) / 2);
         int cy = (int)(r.Y + r.Height / 2);
-        MtIcon(g, icon, new Rectangle(x, cy - 7, 14, 14), fg);
-        TextRenderer.DrawText(g, text, mtFBtn, new Rectangle(x + 22, cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2), fg,
+        MtIcon(g, icon, new Rectangle(x, cy - isz / 2, isz, isz), fg);
+        TextRenderer.DrawText(g, text, mtFBtn, new Rectangle(x + isz + igap, cy - ts.Height / 2 - 1, ts.Width + MtS(4), ts.Height + 2), fg,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
@@ -1201,7 +1246,7 @@ internal class frmManageTicket : Form
             Rectangle b = grdUsers.GetColumnDisplayRectangle(13, false);
             if (a.Width > 0 && b.Width > 0)
             {
-                Rectangle hr = new Rectangle(a.X, 0, b.Right - a.X, grdUsers.ColumnHeadersHeight - 2);
+                Rectangle hr = new Rectangle(a.X, 0, b.Right - a.X, grdUsers.ColumnHeadersHeight - MtS(2));
                 TextRenderer.DrawText(g, "ACTIONS", mtFHead, hr, Color.FromArgb(51, 65, 85),
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             }
@@ -1211,13 +1256,13 @@ internal class frmManageTicket : Form
         {
             int top = grdUsers.ColumnHeadersHeight;
             Rectangle body = new Rectangle(0, top, grdUsers.Width, Math.Max(10, grdUsers.Height - top));
-            Rectangle ic = new Rectangle(body.X + body.Width / 2 - 16, body.Y + body.Height / 2 - 34, 32, 26);
+            Rectangle ic = new Rectangle(body.X + body.Width / 2 - MtS(16), body.Y + body.Height / 2 - MtS(34), MtS(32), MtS(26));
             MtIcon(g, "ticket", ic, Color.FromArgb(148, 163, 184));
             TextRenderer.DrawText(g, "No saved tickets", mtFBold,
-                new Rectangle(body.X, ic.Bottom + 8, body.Width, 20), MT_TEXT,
+                new Rectangle(body.X, ic.Bottom + MtS(8), body.Width, MtS(20)), MT_TEXT,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, "Saved tickets will appear here", mtFSub,
-                new Rectangle(body.X, ic.Bottom + 28, body.Width, 18), MT_MUTED,
+                new Rectangle(body.X, ic.Bottom + MtS(28), body.Width, MtS(18)), MT_MUTED,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
         }
     }
@@ -1239,13 +1284,14 @@ internal class frmManageTicket : Form
             using (LinearGradientBrush bg = new LinearGradientBrush(cb, Color.FromArgb(247, 250, 255),
                 Color.FromArgb(233, 240, 251), LinearGradientMode.Vertical))
                 g.FillRectangle(bg, cb);
+            int ob = MtS(2);
             using (SolidBrush o = new SolidBrush(MT_ORANGE))
-                g.FillRectangle(o, cb.X, cb.Bottom - 2, cb.Width, 2);
+                g.FillRectangle(o, cb.X, cb.Bottom - ob, cb.Width, ob);
             if (col < MT_HEADS.Length)
             {
                 Rectangle tr = col == 1
-                    ? new Rectangle(cb.X + 10, cb.Y, cb.Width - 12, cb.Height - 2)
-                    : new Rectangle(cb.X, cb.Y, cb.Width, cb.Height - 2);
+                    ? new Rectangle(cb.X + MtS(10), cb.Y, cb.Width - MtS(12), cb.Height - ob)
+                    : new Rectangle(cb.X, cb.Y, cb.Width, cb.Height - ob);
                 TextRenderer.DrawText(g, MT_HEADS[col], mtFHead, tr, Color.FromArgb(51, 65, 85),
                     BASE | (col == 1 ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter));
             }
@@ -1263,7 +1309,7 @@ internal class frmManageTicket : Form
         using (SolidBrush b = new SolidBrush(bgc)) g.FillRectangle(b, cb);
         using (Pen ln = new Pen(MT_LINE)) g.DrawLine(ln, cb.X, cb.Bottom - 1, cb.Right, cb.Bottom - 1);
         if (cur && col == 0)
-            using (SolidBrush o = new SolidBrush(MT_ORANGE)) g.FillRectangle(o, cb.X, cb.Y, 3, cb.Height - 1);
+            using (SolidBrush o = new SolidBrush(MT_ORANGE)) g.FillRectangle(o, cb.X, cb.Y, MtS(3), cb.Height - 1);
 
         string v = Convert.ToString(e.FormattedValue);
         int midY = cb.Y + cb.Height / 2;
@@ -1272,7 +1318,8 @@ internal class frmManageTicket : Form
         {
             case 0: // serial number badge
             {
-                Rectangle c = new Rectangle(cb.X + (cb.Width - 24) / 2, midY - 12, 24, 24);
+                int bs = MtS(24);
+                Rectangle c = new Rectangle(cb.X + (cb.Width - bs) / 2, midY - bs / 2, bs, bs);
                 using (SolidBrush b = new SolidBrush(cur ? MT_ORANGE : Color.FromArgb(224, 234, 252)))
                     g.FillEllipse(b, c);
                 TextRenderer.DrawText(g, v, mtFPill, c, cur ? Color.White : Color.FromArgb(29, 78, 216),
@@ -1280,18 +1327,18 @@ internal class frmManageTicket : Form
                 break;
             }
             case 1: // ticket name
-                TextRenderer.DrawText(g, v, mtFBold, new Rectangle(cb.X + 10, cb.Y, cb.Width - 14, cb.Height), MT_TEXT,
+                TextRenderer.DrawText(g, v, mtFBold, new Rectangle(cb.X + MtS(10), cb.Y, cb.Width - MtS(14), cb.Height), MT_TEXT,
                     BASE | TextFormatFlags.Left);
                 break;
             case 2:
             case 3: // stations
-                TextRenderer.DrawText(g, v, mtFSemi, new Rectangle(cb.X + 4, cb.Y, cb.Width - 12, cb.Height),
+                TextRenderer.DrawText(g, v, mtFSemi, new Rectangle(cb.X + MtS(4), cb.Y, cb.Width - MtS(12), cb.Height),
                     Color.FromArgb(30, 64, 175), BASE | TextFormatFlags.HorizontalCenter);
-                if (col == 2) MtIcon(g, "arrow", new Rectangle(cb.Right - 10, midY - 4, 8, 8), Color.FromArgb(148, 163, 184));
+                if (col == 2) MtIcon(g, "arrow", new Rectangle(cb.Right - MtS(10), midY - MtS(4), MtS(8), MtS(8)), Color.FromArgb(148, 163, 184));
                 break;
             case 4: // journey date
-                MtIcon(g, "calendar", new Rectangle(cb.X + 6, midY - 6, 12, 12), MT_ORANGE);
-                TextRenderer.DrawText(g, v, mtFCell, new Rectangle(cb.X + 21, cb.Y, cb.Width - 22, cb.Height), MT_TEXT,
+                MtIcon(g, "calendar", new Rectangle(cb.X + MtS(6), midY - MtS(6), MtS(12), MtS(12)), MT_ORANGE);
+                TextRenderer.DrawText(g, v, mtFCell, new Rectangle(cb.X + MtS(21), cb.Y, cb.Width - MtS(22), cb.Height), MT_TEXT,
                     BASE | TextFormatFlags.Left);
                 break;
             case 5: // quota
@@ -1305,9 +1352,10 @@ internal class frmManageTicket : Form
                 else { pf = Color.FromArgb(226, 232, 240); pt = Color.FromArgb(51, 65, 85); }
                 if (v.Length == 0) break;
                 Size ts = TextRenderer.MeasureText(g, v, mtFPill, Size.Empty, TextFormatFlags.NoPadding);
-                int w = Math.Min(cb.Width - 8, ts.Width + 16);
-                Rectangle pr = new Rectangle(cb.X + (cb.Width - w) / 2, midY - 11, w, 22);
-                MtFill(g, pr, 11, pf, Color.Empty);
+                int w = Math.Min(cb.Width - MtS(8), ts.Width + MtS(16));
+                int ph = MtS(22);
+                Rectangle pr = new Rectangle(cb.X + (cb.Width - w) / 2, midY - ph / 2, w, ph);
+                MtFill(g, pr, ph / 2, pf, Color.Empty);
                 TextRenderer.DrawText(g, v, mtFPill, pr, pt, BASE | TextFormatFlags.HorizontalCenter);
                 break;
             }
@@ -1316,19 +1364,20 @@ internal class frmManageTicket : Form
             case 9: // slot / web / app pickers
             {
                 bool hc = hot && mtHotCol == col;
-                Rectangle br = new Rectangle(cb.X + 4, midY - 13, cb.Width - 9, 26);
-                MtFill(g, br, 6, Color.White, hc ? MT_BLUE : MT_BORDER);
-                int tx = br.X + 8;
+                int bh = MtS(26);
+                Rectangle br = new Rectangle(cb.X + MtS(4), midY - bh / 2, cb.Width - MtS(9), bh);
+                MtFill(g, br, MtS(6), Color.White, hc ? MT_BLUE : MT_BORDER);
+                int tx = br.X + MtS(8);
                 if (col != 7)
                 {
-                    MtIcon(g, col == 8 ? "globe" : "phone", new Rectangle(br.X + 6, midY - 5, 10, 10),
+                    MtIcon(g, col == 8 ? "globe" : "phone", new Rectangle(br.X + MtS(6), midY - MtS(5), MtS(10), MtS(10)),
                         col == 8 ? MT_BLUE : MT_ORANGE);
-                    tx = br.X + 20;
+                    tx = br.X + MtS(20);
                 }
                 Color tc = col == 7 ? Color.FromArgb(29, 78, 216) : (v == "0" ? Color.FromArgb(148, 163, 184) : MT_TEXT);
                 TextRenderer.DrawText(g, v, col == 7 ? mtFSemi : mtFBold,
-                    new Rectangle(tx, br.Y, Math.Max(4, br.Right - 14 - tx), br.Height), tc, BASE | TextFormatFlags.Left);
-                MtIcon(g, "chevron", new Rectangle(br.Right - 12, midY - 3, 8, 6), hc ? MT_BLUE : MT_MUTED);
+                    new Rectangle(tx, br.Y, Math.Max(4, br.Right - MtS(14) - tx), br.Height), tc, BASE | TextFormatFlags.Left);
+                MtIcon(g, "chevron", new Rectangle(br.Right - MtS(12), midY - MtS(3), MtS(8), MtS(6)), hc ? MT_BLUE : MT_MUTED);
                 break;
             }
             default: // action buttons
@@ -1367,30 +1416,33 @@ internal class frmManageTicket : Form
         if (down) { fill = solid ? MtMix(fill, Color.Black, 0.15f) : MtMix(fill, border, 0.45f); }
         else if (hot) { fill = solid ? MtMix(fill, Color.White, 0.14f) : MtMix(fill, border, 0.22f); border = solid ? border : fg; }
 
-        RectangleF r = new RectangleF(cb.X + 4, cb.Y + 7 + (down ? 1 : 0), cb.Width - 9, cb.Height - 15);
-        MtFill(g, r, 7, fill, border);
+        RectangleF r = new RectangleF(cb.X + MtS(4), cb.Y + MtS(7) + (down ? MtS(1) : 0), cb.Width - MtS(9), cb.Height - MtS(15));
+        MtFill(g, r, MtS(7), fill, border);
 
         Size ts = TextRenderer.MeasureText(g, text, mtFPill, Size.Empty, TextFormatFlags.NoPadding);
-        int gw = 11 + 5 + ts.Width;
-        bool withIcon = gw <= r.Width - 6;
+        int isz = MtS(11), igap = MtS(5);
+        int gw = isz + igap + ts.Width;
+        bool withIcon = gw <= r.Width - MtS(6);
         if (!withIcon) gw = ts.Width;
         int x = (int)(r.X + (r.Width - gw) / 2);
         int cy = (int)(r.Y + r.Height / 2);
         if (withIcon)
         {
-            MtIcon(g, icon, new Rectangle(x, cy - 5, 11, 11), fg);
-            x += 16;
+            MtIcon(g, icon, new Rectangle(x, cy - MtS(5), isz, isz), fg);
+            x += isz + igap;
         }
-        TextRenderer.DrawText(g, text, mtFPill, new Rectangle(x, cy - ts.Height / 2 - 1, ts.Width + 4, ts.Height + 2), fg,
+        TextRenderer.DrawText(g, text, mtFPill, new Rectangle(x, cy - ts.Height / 2 - 1, ts.Width + MtS(4), ts.Height + 2), fg,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 
-    private static void MtIcon(Graphics g, string kind, Rectangle r, Color c)
+    // Icon shapes scale with their box (r); the stroke widths and the few fixed offsets are
+    // given in 100% units and scaled by mtK (MtSf), so icons stay proportional at any DPI.
+    private void MtIcon(Graphics g, string kind, Rectangle r, Color c)
     {
         SmoothingMode old = g.SmoothingMode;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float x = r.X, y = r.Y, w = r.Width, h = r.Height;
-        using (Pen p = new Pen(c, 1.6F))
+        using (Pen p = new Pen(c, MtSf(1.6F)))
         using (SolidBrush b = new SolidBrush(c))
         {
             p.StartCap = LineCap.Round;
@@ -1402,8 +1454,8 @@ internal class frmManageTicket : Form
                     g.FillPolygon(b, new[] { new PointF(x + w * 0.2f, y), new PointF(x + w, y + h / 2), new PointF(x + w * 0.2f, y + h) });
                     break;
                 case "playall":
-                    g.FillPolygon(b, new[] { new PointF(x, y + 1), new PointF(x + w * 0.55f, y + h / 2), new PointF(x, y + h - 1) });
-                    g.FillPolygon(b, new[] { new PointF(x + w * 0.45f, y + 1), new PointF(x + w, y + h / 2), new PointF(x + w * 0.45f, y + h - 1) });
+                    g.FillPolygon(b, new[] { new PointF(x, y + MtSf(1)), new PointF(x + w * 0.55f, y + h / 2), new PointF(x, y + h - MtSf(1)) });
+                    g.FillPolygon(b, new[] { new PointF(x + w * 0.45f, y + MtSf(1)), new PointF(x + w, y + h / 2), new PointF(x + w * 0.45f, y + h - MtSf(1)) });
                     break;
                 case "login":
                     g.DrawLines(p, new[] { new PointF(x + w * 0.55f, y), new PointF(x + w, y), new PointF(x + w, y + h), new PointF(x + w * 0.55f, y + h) });
@@ -1411,7 +1463,7 @@ internal class frmManageTicket : Form
                     g.DrawLines(p, new[] { new PointF(x + w * 0.42f, y + h * 0.24f), new PointF(x + w * 0.68f, y + h / 2), new PointF(x + w * 0.42f, y + h * 0.76f) });
                     break;
                 case "edit":
-                    using (Pen t = new Pen(c, 2.4F))
+                    using (Pen t = new Pen(c, MtSf(2.4F)))
                         g.DrawLine(t, x + w * 0.22f, y + h * 0.78f, x + w * 0.9f, y + h * 0.1f);
                     g.FillPolygon(b, new[] { new PointF(x + w * 0.05f, y + h * 0.95f), new PointF(x + w * 0.12f, y + h * 0.62f), new PointF(x + w * 0.38f, y + h * 0.88f) });
                     break;
@@ -1419,7 +1471,7 @@ internal class frmManageTicket : Form
                     g.DrawLine(p, x, y + h * 0.2f, x + w, y + h * 0.2f);
                     g.DrawLine(p, x + w * 0.35f, y, x + w * 0.65f, y);
                     g.DrawPolygon(p, new[] { new PointF(x + w * 0.14f, y + h * 0.3f), new PointF(x + w * 0.86f, y + h * 0.3f), new PointF(x + w * 0.76f, y + h), new PointF(x + w * 0.24f, y + h) });
-                    using (Pen t = new Pen(c, 1.1F))
+                    using (Pen t = new Pen(c, MtSf(1.1F)))
                     {
                         g.DrawLine(t, x + w * 0.42f, y + h * 0.45f, x + w * 0.42f, y + h * 0.85f);
                         g.DrawLine(t, x + w * 0.58f, y + h * 0.45f, x + w * 0.58f, y + h * 0.85f);
@@ -1427,30 +1479,30 @@ internal class frmManageTicket : Form
                     break;
                 case "ticket":
                 {
-                    using (GraphicsPath tp = MtRound(new RectangleF(x, y, w, h), 3))
-                    using (Pen t = new Pen(c, 1.8F))
+                    using (GraphicsPath tp = MtRound(new RectangleF(x, y, w, h), MtSf(3)))
+                    using (Pen t = new Pen(c, MtSf(1.8F)))
                         g.DrawPath(t, tp);
                     float nr = h * 0.18f;
                     g.DrawArc(p, x - nr, y + h / 2 - nr, nr * 2, nr * 2, -90, 180);
                     g.DrawArc(p, x + w - nr, y + h / 2 - nr, nr * 2, nr * 2, 90, 180);
-                    using (Pen d = new Pen(c, 1.2F))
+                    using (Pen d = new Pen(c, MtSf(1.2F)))
                     {
                         d.DashStyle = DashStyle.Dash;
-                        g.DrawLine(d, x + w * 0.66f, y + 2, x + w * 0.66f, y + h - 2);
+                        g.DrawLine(d, x + w * 0.66f, y + MtSf(2), x + w * 0.66f, y + h - MtSf(2));
                     }
                     g.DrawLine(p, x + w * 0.2f, y + h * 0.38f, x + w * 0.5f, y + h * 0.38f);
                     g.DrawLine(p, x + w * 0.2f, y + h * 0.64f, x + w * 0.42f, y + h * 0.64f);
                     break;
                 }
                 case "calendar":
-                    using (GraphicsPath cp = MtRound(new RectangleF(x, y + 1.5f, w, h - 1.5f), 2))
+                    using (GraphicsPath cp = MtRound(new RectangleF(x, y + MtSf(1.5f), w, h - MtSf(1.5f)), MtSf(2)))
                         g.DrawPath(p, cp);
                     g.DrawLine(p, x, y + h * 0.42f, x + w, y + h * 0.42f);
-                    g.DrawLine(p, x + w * 0.3f, y, x + w * 0.3f, y + 3);
-                    g.DrawLine(p, x + w * 0.7f, y, x + w * 0.7f, y + 3);
+                    g.DrawLine(p, x + w * 0.3f, y, x + w * 0.3f, y + MtSf(3));
+                    g.DrawLine(p, x + w * 0.7f, y, x + w * 0.7f, y + MtSf(3));
                     break;
                 case "globe":
-                    using (Pen t = new Pen(c, 1.2F))
+                    using (Pen t = new Pen(c, MtSf(1.2F)))
                     {
                         g.DrawEllipse(t, x, y, w, h);
                         g.DrawEllipse(t, x + w * 0.28f, y, w * 0.44f, h);
@@ -1458,10 +1510,10 @@ internal class frmManageTicket : Form
                     }
                     break;
                 case "phone":
-                    using (Pen t = new Pen(c, 1.3F))
-                    using (GraphicsPath pp = MtRound(new RectangleF(x + w * 0.2f, y, w * 0.6f, h), 1.5f))
+                    using (Pen t = new Pen(c, MtSf(1.3F)))
+                    using (GraphicsPath pp = MtRound(new RectangleF(x + w * 0.2f, y, w * 0.6f, h), MtSf(1.5f)))
                         g.DrawPath(t, pp);
-                    g.FillEllipse(b, x + w / 2 - 1, y + h - 3, 2, 2);
+                    g.FillEllipse(b, x + w / 2 - MtSf(1), y + h - MtSf(3), MtSf(2), MtSf(2));
                     break;
                 case "arrow":
                     g.DrawLines(p, new[] { new PointF(x + w * 0.3f, y), new PointF(x + w * 0.8f, y + h / 2), new PointF(x + w * 0.3f, y + h) });
@@ -1471,13 +1523,13 @@ internal class frmManageTicket : Form
                     break;
                 case "info":
                     g.FillEllipse(b, x, y, w, h);
-                    using (Pen t = new Pen(Color.White, 1.8F))
+                    using (Pen t = new Pen(Color.White, MtSf(1.8F)))
                     {
                         t.StartCap = LineCap.Round; t.EndCap = LineCap.Round;
                         g.DrawLine(t, x + w / 2, y + h * 0.45f, x + w / 2, y + h * 0.75f);
                     }
                     using (SolidBrush wb = new SolidBrush(Color.White))
-                        g.FillEllipse(wb, x + w / 2 - 1.1f, y + h * 0.2f, 2.2f, 2.2f);
+                        g.FillEllipse(wb, x + w / 2 - MtSf(1.1f), y + h * 0.2f, MtSf(2.2f), MtSf(2.2f));
                     break;
             }
         }

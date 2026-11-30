@@ -81,8 +81,7 @@ namespace APP_FRAMEWORK
         {
             SuspendLayout();
 
-            using (Graphics g = CreateGraphics()) exK = g.DpiX / 96f;
-            if (exK < 1f) exK = 1f;
+            exK = ExFitK();
             ExS_DPI = 1f;   // controls are laid out at 96 dpi first, then the whole tree is scaled once
 
             AutoScaleMode = AutoScaleMode.None;
@@ -308,10 +307,13 @@ namespace APP_FRAMEWORK
                 byteNovaServerLoader.Click += ExLoaderClick;
             }
 
-            if (exK > 1f)
+            if (Math.Abs(exK - 1f) > 0.001f)
             {
                 ExScaleTree(this, exK);
                 ClientSize = new Size((int)(BASE_W * exK), (int)(BASE_H * exK));
+                // the key textbox's height follows its (scaled) font: re-centre it in the scaled box
+                int boxMidK = (int)Math.Round((FIELD_NOTCH + (FIELD_H - FIELD_PAD)) / 2 * exK);
+                txtLogin.Top = boxMidK - txtLogin.Height / 2;
             }
             ExS_DPI = exK;
             MinimumSize = ClientSize;
@@ -416,12 +418,13 @@ namespace APP_FRAMEWORK
             float onH = 12f, onY = lineY - onH / 2f, onX = FIELD_PAD + 9f;
             float upH = 13f, upY = lineY - upH - 3f, upX = FIELD_PAD + 1f;
             float w;
-            using (Font uf = ExF0("Segoe UI", 7.5F, FontStyle.Bold))
-                w = TextRenderer.MeasureText("LICENCE KEY", uf, Size.Empty, TextFormatFlags.NoPadding).Width + 12f;
+            // measured with the real (k-scaled) paint font, so GDI hinting at high dpi can never clip the caption
+            using (Font uf = ExF("Segoe UI", 7.5F, FontStyle.Bold))
+                w = TextRenderer.MeasureText("LICENCE KEY", uf, Size.Empty, TextFormatFlags.NoPadding).Width + ExS(12);
             float x = onX + (upX - onX) * t;
             float y = onY + (upY - onY) * t;
             float h = onH + (upH - onH) * t;
-            Rectangle want = new Rectangle(ExS(x), ExS(y), ExS(w), ExS(h));
+            Rectangle want = new Rectangle(ExS(x), ExS(y), (int)w, ExS(h));
             if (exFloat.Bounds != want) exFloat.Bounds = want;
             exFloat.Invalidate();
         }
@@ -500,16 +503,38 @@ namespace APP_FRAMEWORK
             }
         }
 
+        // ONE scale factor for the whole popup: the Windows display scale (DPI / 96), shrunk uniformly only
+        // when the 390x250 design (plus room for the corner sticker) would not fit the screen's WorkingArea.
+        private float ExFitK()
+        {
+            float k = 1f;
+            try { using (Graphics g = CreateGraphics()) k = g.DpiX / 96f; } catch { k = 1f; }
+            if (k < 1f) k = 1f;
+            try
+            {
+                Rectangle wa = Screen.FromPoint(Control.MousePosition).WorkingArea;
+                float room = 40f;   // margin around the popup; the close sticker sits half outside the top-right corner
+                float fit = Math.Min((wa.Width - room) / BASE_W, (wa.Height - room) / BASE_H);
+                if (fit > 0.3f && fit < k) k = fit;
+            }
+            catch { }
+            return k;
+        }
+
         private void ExScaleTree(Control parent, float k)
         {
             parent.SuspendLayout();
             foreach (Control c in parent.Controls)
             {
+                // a control without its own font shows the parent's (already scaled) font object: never scale it twice
+                bool ownFont = !ReferenceEquals(c.Font, parent.Font);
                 c.Location = new Point((int)Math.Round(c.Left * k), (int)Math.Round(c.Top * k));
                 if (!c.AutoSize)
                     c.Size = new Size((int)Math.Round(c.Width * k), (int)Math.Round(c.Height * k));
+                else if (c is TextBoxBase)
+                    c.Width = (int)Math.Round(c.Width * k);   // single-line TextBox: AutoSize owns the height only
                 // only pixel-unit fonts are scaled; point fonts already follow Windows DPI (scaling them again double-sizes and clips)
-                if (c.Font.Unit == GraphicsUnit.Pixel)
+                if (ownFont && c.Font.Unit == GraphicsUnit.Pixel)
                     try { c.Font = new Font(c.Font.FontFamily, Math.Max(6f, c.Font.Size * k), c.Font.Style, GraphicsUnit.Pixel); } catch { }
                 ExScaleTree(c, k);
             }
@@ -989,6 +1014,9 @@ namespace APP_FRAMEWORK
             {
                 try { using (Graphics g = Graphics.FromHwnd(owner.Handle)) k = Math.Max(1f, g.DpiX / 96f); }
                 catch { k = 1f; }
+                // same factor as the popup itself (it can be shrunk to fit a small WorkingArea)
+                frmLogin fl = owner as frmLogin;
+                if (fl != null && fl.exK > 0.3f) k = fl.exK;
                 size = (int)Math.Ceiling(46f * k);          // 32px disc + hover growth + shadow
                 CreateParams cp = new CreateParams();
                 cp.Caption = "";

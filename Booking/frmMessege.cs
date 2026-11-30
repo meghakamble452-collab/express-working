@@ -60,14 +60,15 @@ public class frmMessege : Form
 
 	private const int XM_W = 640, XM_HEAD = 78, XM_FOOT = 72, XM_PAD = 16;
 
-	private readonly Font xmFTitle = new Font("Segoe UI Semibold", 15f);
-	private readonly Font xmFSub = new Font("Segoe UI", 9.5f);
-	private readonly Font xmFCap = new Font("Segoe UI Semibold", 8.5f);
-	private readonly Font xmFVal = new Font("Segoe UI Semibold", 10.5f);
-	private readonly Font xmFPnr = new Font("Segoe UI", 15f, FontStyle.Bold);
-	private readonly Font xmFPara = new Font("Segoe UI", 10.5f);
-	private readonly Font xmFBtn = new Font("Segoe UI Semibold", 10.5f);
-	private readonly Font xmFFoot = new Font("Segoe UI", 8.5f, FontStyle.Italic);
+	// 96-DPI sizes in points; XmScaleFonts() turns them into PIXEL fonts x xmS (one scale factor).
+	private Font xmFTitle = new Font("Segoe UI Semibold", 15f);
+	private Font xmFSub = new Font("Segoe UI", 9.5f);
+	private Font xmFCap = new Font("Segoe UI Semibold", 8.5f);
+	private Font xmFVal = new Font("Segoe UI Semibold", 10.5f);
+	private Font xmFPnr = new Font("Segoe UI", 15f, FontStyle.Bold);
+	private Font xmFPara = new Font("Segoe UI", 10.5f);
+	private Font xmFBtn = new Font("Segoe UI Semibold", 10.5f);
+	private Font xmFFoot = new Font("Segoe UI", 8.5f, FontStyle.Italic);
 
 	private Panel xmHead;
 	private Panel xmScroll;
@@ -87,14 +88,26 @@ public class frmMessege : Form
 
 	private int Xs(float v) { return (int)Math.Round(v * xmS); }
 
+	// point sizes are 96-DPI design sizes: pt * 96/72 px, times xmS (identical to the point font at 100%)
+	private Font XmPx(Font f)
+	{
+		Font n = new Font(f.FontFamily, f.SizeInPoints * 96f / 72f * xmS, f.Style, GraphicsUnit.Pixel);
+		f.Dispose();
+		return n;
+	}
+
+	private void XmScaleFonts()
+	{
+		xmFTitle = XmPx(xmFTitle); xmFSub = XmPx(xmFSub); xmFCap = XmPx(xmFCap); xmFVal = XmPx(xmFVal);
+		xmFPnr = XmPx(xmFPnr); xmFPara = XmPx(xmFPara); xmFBtn = XmPx(xmFBtn); xmFFoot = XmPx(xmFFoot);
+	}
+
 	private void ApplyExpressSuccessTheme()
 	{
 		SuspendLayout();
-		try
-		{
-			using (Graphics g = CreateGraphics()) xmS = Math.Max(1f, g.DpiX / 96f);
-		}
-		catch { xmS = 1f; }
+		// ONE scale factor for the popup: k = DeviceDpi / 96. Layout (Xs) and the pixel fonts both use it.
+		xmS = Math.Max(1f, DeviceDpi / 96f);
+		XmScaleFonts();
 
 		AutoScaleMode = AutoScaleMode.None;          // layout is computed here in real pixels
 		FormBorderStyle = FormBorderStyle.None;
@@ -602,7 +615,7 @@ public class frmMessege : Form
             }
             if (Handle == IntPtr.Zero)
             {
-                try { using (Graphics g = Graphics.FromHwnd(owner.Handle)) k = Math.Max(1f, g.DpiX / 96f); }
+                try { k = Math.Max(1f, owner.DeviceDpi / 96f); }   // same single factor as the popup
                 catch { k = 1f; }
                 size = (int)Math.Ceiling(46f * k);          // 32px disc + hover growth + shadow
                 CreateParams cp = new CreateParams();

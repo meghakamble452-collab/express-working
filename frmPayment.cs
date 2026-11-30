@@ -108,12 +108,8 @@ internal class frmPayment : Form
     {
         SuspendLayout();
 
-        try
-        {
-            using (Graphics sg = Graphics.FromHwnd(IntPtr.Zero))
-                xpK = Math.Max(1f, sg.DpiX / 96f);
-        }
-        catch { xpK = 1f; }
+        // ONE factor for this popup: k = DeviceDpi / 96 (same source as the ticket window it covers)
+        xpK = Math.Max(1f, DeviceDpi / 96f);
 
         // pixel-unit fonts: their size follows xpK exactly like the layout does
         xpFTitle = new Font("Segoe UI Semibold", 14f * xpK, FontStyle.Regular, GraphicsUnit.Pixel);
@@ -190,10 +186,33 @@ internal class frmPayment : Form
     }
 
     // frmPayment_Load (alert mode) resets a few bounds; lay the themed design out again after it.
+    // The host match also runs here (before the window is first shown) so the popup opens directly at
+    // the ticket window's bounds instead of appearing at its default size and jumping in OnShown.
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
-        if (!IsDisposed) XpLayout();
+        if (IsDisposed) return;
+        XpLayout();
+        XpMatchHost();
+        XpKeepOnScreen();
+    }
+
+    // Never extend past the screen's working area (visual placement only).
+    private void XpKeepOnScreen()
+    {
+        try
+        {
+            Rectangle wa = Screen.FromRectangle(Bounds).WorkingArea;
+            Rectangle b = Bounds;
+            if (b.Width > wa.Width) b.Width = wa.Width;
+            if (b.Height > wa.Height) b.Height = wa.Height;
+            if (b.Right > wa.Right) b.X = wa.Right - b.Width;
+            if (b.Bottom > wa.Bottom) b.Y = wa.Bottom - b.Height;
+            if (b.X < wa.X) b.X = wa.X;
+            if (b.Y < wa.Y) b.Y = wa.Y;
+            if (b != Bounds) Bounds = b;
+        }
+        catch { }
     }
 
     private static void XpBuffer(Control c)
@@ -529,8 +548,7 @@ internal class frmPayment : Form
             }
             if (Handle == IntPtr.Zero)
             {
-                try { using (Graphics g = Graphics.FromHwnd(owner.Handle)) k = Math.Max(1f, g.DpiX / 96f); }
-                catch { k = 1f; }
+                k = Math.Max(1f, owner.DeviceDpi / 96f);   // same single factor as the popup
                 size = (int)Math.Ceiling(46f * k);          // 32px disc + hover growth + shadow
                 CreateParams cp = new CreateParams();
                 cp.Caption = "";
