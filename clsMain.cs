@@ -5315,29 +5315,41 @@ internal class clsMain
         return num;
     }
 
+    // Browser window for a login (Chrome / Edge / Brave all use this rect for their window bounds).
+    // The window opens in the MIDDLE of the screen (horizontally + vertically) and always fully on
+    // screen. The launchers hand these numbers to the browser, which reads them in DIPs (scaled
+    // pixels) - so the working area is converted from physical pixels using the display scaling
+    // (125% / 150% laptops pushed the old position off the right edge). Width stays as before
+    // (a quarter of the screen), but never below what a browser window can shrink to (~500px),
+    // since a wider real window was what spilled outside. Extra pairs cascade slightly so
+    // they don't sit exactly on top of each other.
     internal Rectangle GetSlotRectangle(int slot)
     {
         Rectangle workingArea = Screen.PrimaryScreen.WorkingArea;
-        int width = workingArea.Width;
-        int height = workingArea.Height;
-        int x = 0;
-        int num = width / 4;
-        switch (slot)
+        float scale = 1f;
+        try
         {
-            case 1:
-                x = num * 3;
-                break;
-            case 2:
-                x = num * 2;
-                break;
-            case 3:
-                x = num;
-                break;
-            case 4:
-                x = 0;
-                break;
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+                scale = g.DpiX / 96f;
         }
-        int y = workingArea.Top + (workingArea.Height - height) / 2;
+        catch
+        {
+        }
+        if (scale < 1f || float.IsNaN(scale)) scale = 1f;
+
+        int waX = (int)Math.Round(workingArea.X / scale);
+        int waY = (int)Math.Round(workingArea.Y / scale);
+        int waW = (int)Math.Floor(workingArea.Width / scale);
+        int waH = (int)Math.Floor(workingArea.Height / scale);
+
+        int num = Math.Min(waW, Math.Max(workingArea.Width / 4, 520));
+        int height = waH;
+
+        int step = 36 * Math.Max(0, Math.Min(4, slot - 1));
+        int x = waX + (waW - num) / 2 + step;
+        int y = waY + (waH - height) / 2;
+        if (x + num > waX + waW) x = waX + waW - num;
+        if (x < waX) x = waX;
         return new Rectangle(x, y, num, height);
     }
     internal Rectangle GetSlotRectangleopera(int slot)
