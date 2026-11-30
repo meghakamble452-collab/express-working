@@ -624,7 +624,8 @@ public static class Program
 			{
 				alert.show_(0);
 			}
-			frmMain_0 = new frmMain();
+            try { using (frmNotice frmNotice1 = new frmNotice()) { frmNotice1.ShowDialog(); } } catch { }
+            frmMain_0 = new frmMain();
 			Application.Run(frmMain_0);
 		}
 		catch (Exception ex3)
