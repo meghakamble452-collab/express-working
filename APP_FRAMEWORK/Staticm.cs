@@ -2534,6 +2534,7 @@ internal class Staticm
                 "\",\"base64image\":\"" + J(text5) +
                 "\",\"PNR_Time\":\"" + J(text12) +
                 "\",\"Status\":\"" + J(text11) +
+                "\",\"ip\":\"" + J(!string.IsNullOrEmpty(Program.Localip) ? Program.Localip : Program.HomeIP) +
                 "\"}";
 
                 ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
