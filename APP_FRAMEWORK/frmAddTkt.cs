@@ -4519,7 +4519,6 @@ internal class frmAddTkt : Form
     private Control novaFocusField;
     private bool novaLayoutBusy;
     private bool novaCloseHot, novaCloseDown;
-    private ExpressCloseSticker closeSticker;
 
     // ---------------- helpers ----------------
 
@@ -4632,11 +4631,8 @@ internal class frmAddTkt : Form
             btnClose.MouseDown += delegate { novaCloseDown = true; btnClose.Invalidate(); };
             btnClose.MouseUp += delegate { novaCloseDown = false; btnClose.Invalidate(); };
 
-            // Close is shown as a "sticker" badge on the window's top-right corner (half outside the popup).
-            // The in-header button is only hidden; the sticker raises its own Click (same handlers, same sender).
-            btnClose.Visible = false;
-            if (closeSticker == null)
-                closeSticker = ExpressCloseSticker.Attach(this, delegate { if (!btnClose.IsDisposed) InvokeOnClick(btnClose, EventArgs.Empty); });
+            // Close is the red rounded-square button inside the header's right end (PAYMENT DETAILS look).
+            // It is the original btnClose itself, so a click raises its own Click (same handlers, same sender).
 
             // ---- things the ORIGINAL design kept out of sight ----
             BFAAA.Visible = false;          // child passengers (was parked at x=824)
@@ -5061,7 +5057,7 @@ internal class frmAddTkt : Form
 
             pnlHeader.SetBounds(0, 0, W, Nv(46));
             label50.SetBounds(Nv(46), 0, Nv(420), Nv(43));
-            btnClose.SetBounds(W - Nv(CB_BOX), Nv(CB_TOP), Nv(CB_BOX), Nv(CB_BOX));   // round badge patched on the top-right corner
+            btnClose.Bounds = ExpressHeaderClose.Place(W, Nv(43));   // red rounded-square button inside the header (above the orange bar)
             btnClose.BringToFront();
 
             int y = Nv(54);
@@ -5845,56 +5841,7 @@ internal class frmAddTkt : Form
     {
         Control c = sender as Control;
         if (c == null) return;
-        Graphics g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-
-        if (nvK != 1f) g.ScaleTransform(nvK, nvK);   // badge geometry is drawn in 100% units
-        CbDrawCloseBadge(g, novaCloseHot, novaCloseDown);
-    }
-
-    // ---- round red close badge, patched on the popup's top-right corner ----
-    // Control is CB_BOX square; circle (30px, 32px on hover) centred at (CB_C, CB_C) leaves room for the shadow.
-    private const int CB_BOX = 36, CB_TOP = 2;
-    private const float CB_C = 17f;
-
-    private static void CbDrawCloseBadge(Graphics g, bool hot, bool down)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        float R = hot && !down ? 16f : 15f;
-        float cx = CB_C, cy = CB_C + (down ? 1f : 0f);
-
-        if (!down)
-        {
-            using (SolidBrush s1 = new SolidBrush(Color.FromArgb(28, 0, 0, 0)))
-                g.FillEllipse(s1, cx - R - 1.5f, cy - R + 0.5f, (R + 1.5f) * 2, (R + 1.5f) * 2);
-            using (SolidBrush s2 = new SolidBrush(Color.FromArgb(55, 60, 0, 0)))
-                g.FillEllipse(s2, cx - R, cy - R + 1.6f, R * 2, R * 2);
-        }
-
-        RectangleF disc = new RectangleF(cx - R, cy - R, R * 2, R * 2);
-        Color ring = hot && !down ? Color.FromArgb(220, 38, 38) : Color.White;
-        Color glyph = hot && !down ? Color.FromArgb(220, 38, 38) : Color.White;
-        if (down)
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(153, 27, 27))) g.FillEllipse(b, disc);
-        else if (hot)
-            using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b, disc);
-        else
-            using (LinearGradientBrush b = new LinearGradientBrush(disc, Color.FromArgb(239, 68, 68), Color.FromArgb(220, 38, 38), LinearGradientMode.Vertical))
-                g.FillEllipse(b, disc);
-
-        using (Pen p = new Pen(ring, 2f))
-            g.DrawEllipse(p, cx - R + 1f, cy - R + 1f, R * 2 - 2f, R * 2 - 2f);
-
-        float a = R * 0.34f;
-        using (Pen x = new Pen(glyph, 2.6f))
-        {
-            x.StartCap = LineCap.Round;
-            x.EndCap = LineCap.Round;
-            g.DrawLine(x, cx - a, cy - a, cx + a, cy + a);
-            g.DrawLine(x, cx + a, cy - a, cx - a, cy + a);
-        }
+        ExpressHeaderClose.Paint(e.Graphics, c.ClientSize, novaCloseHot, novaCloseDown);
     }
 
     private void NovaHeaderPaint(object sender, PaintEventArgs e)

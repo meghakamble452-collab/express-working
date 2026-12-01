@@ -145,10 +145,9 @@ namespace APP_FRAMEWORK
             exHeader.BringToFront();
 
             exClose = new Panel();
-            // round red badge in the top-right corner: 30px disc, 3px from the top and right edges,
-            // vertically centred in the 36px band above the underline (box 36 = disc + shadow room)
-            exClose.Size = new Size(36, 36);
-            exClose.Location = new Point(BASE_W - 36, (HEAD_H - 3 - 36) / 2);
+            // red rounded-square button inside the header's right end (PAYMENT DETAILS look),
+            // vertically centred in the 36px band above the underline
+            exClose.Bounds = ExpressHeaderClose.Place(BASE_W, HEAD_H - 3);
             exClose.BackColor = Color.Transparent;
             exClose.Cursor = Cursors.Hand;
             ExBuffer(exClose);
@@ -156,9 +155,7 @@ namespace APP_FRAMEWORK
             exClose.Click += (s, e) => Close();
             exHeader.Controls.Add(exClose);
             exClose.BringToFront();
-            // close shown as the corner sticker; it runs the same path as exClose (Close())
-            exClose.Visible = false;
-            StInitSticker(delegate { Close(); });
+            // close is this in-header button itself; its Click runs the same Close() as before
 
             // ---------------- card ----------------
             exCard = new Panel();
@@ -1218,36 +1215,8 @@ namespace APP_FRAMEWORK
             ExPaintFrame(g, new Point(exHeader.Left + exClose.Left, exHeader.Top + exClose.Top));
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            // Round red badge patched on the corner: shadow, white ring, red disc, bold white X.
-            // Hover: grows 2px, white disc + red X + red ring. Pressed: dark red, 1px down.
-            float k = exK, hv = exPressClose ? 0f : exHoverClose;
-            float d = (30f + 2f * hv) * k;
-            float cx = Math.Min(exClose.Width, exClose.Height) / 2f, cy = cx + (exPressClose ? k : 0f);
-            RectangleF disc = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
-            if (!exPressClose)
-            {
-                using (SolidBrush s1 = new SolidBrush(Color.FromArgb(34, 0, 0, 0)))
-                    g.FillEllipse(s1, disc.X - 0.5f * k, disc.Y + 2.4f * k, disc.Width + k, disc.Height + 0.4f * k);
-                using (SolidBrush s2 = new SolidBrush(Color.FromArgb(46, 0, 0, 0)))
-                    g.FillEllipse(s2, disc.X + 0.5f * k, disc.Y + 1.4f * k, disc.Width - k, disc.Height - 0.4f * k);
-            }
-            Color ring = exPressClose ? Color.White : ExMix(Color.White, ExRed, hv);
-            Color fill = exPressClose ? ExRedDeep : ExMix(ExRed, Color.White, hv);
-            Color glyph = exPressClose ? Color.White : ExMix(Color.White, ExRed, hv);
-            using (SolidBrush rb = new SolidBrush(ring)) g.FillEllipse(rb, disc);
-            RectangleF inner = RectangleF.Inflate(disc, -2f * k, -2f * k);
-            using (SolidBrush fb = new SolidBrush(fill)) g.FillEllipse(fb, inner);
-            if (hv < 0.5f && !exPressClose)
-                using (SolidBrush gl = new SolidBrush(Color.FromArgb(38, 255, 255, 255)))
-                    g.FillEllipse(gl, inner.X + inner.Width * 0.18f, inner.Y + 1.5f * k, inner.Width * 0.64f, inner.Height * 0.42f);
-            float a = d * 0.17f;
-            using (Pen x = new Pen(glyph, 2.6f * k))
-            {
-                x.StartCap = LineCap.Round;
-                x.EndCap = LineCap.Round;
-                g.DrawLine(x, cx - a, cy - a, cx + a, cy + a);
-                g.DrawLine(x, cx + a, cy - a, cx - a, cy + a);
-            }
+            // Red rounded-square button (PAYMENT DETAILS look): lighter on hover, darker + 1px down when pressed.
+            ExpressHeaderClose.Paint(g, exClose.ClientSize, exHoverClose > 0.5f, exPressClose);
         }
 
         // Left panel colour = the logo PNG's own background (sampled corner pixel, pure black for the

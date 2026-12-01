@@ -246,7 +246,6 @@ internal class frmBackup : Form
         btnClose.BackgroundImage = null;
         btnClose.Cursor = Cursors.Hand;
         btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        btnClose.Size = new Size(Xb(36), Xb(37));   // round corner badge (30px circle + hover growth + shadow)
         XbPlaceClose();
         pnlHeader.Resize -= XbHeaderResized;
         pnlHeader.Resize += XbHeaderResized;
@@ -258,10 +257,8 @@ internal class frmBackup : Form
         btnClose.MouseUp += delegate { xbCloseDown = false; if (!btnClose.IsDisposed) btnClose.Invalidate(); };
         btnClose.BringToFront();
 
-        // Close is shown as a "sticker" badge on the window's top-right corner (half outside the popup).
-        // The in-header button is only hidden; its Click handler is what the sticker calls.
-        btnClose.Visible = false;
-        XbInitSticker(delegate { CAAA0(btnClose, EventArgs.Empty); });
+        // Close is the red rounded-square button inside the header's right end (PAYMENT DETAILS look).
+        // It is the original btnClose itself, so a click runs its own Click handler (CAAA0) exactly as before.
 
         // ---- tabs: native strip hidden, custom pill strip painted on the form ----
         tabControl1.Appearance = TabAppearance.FlatButtons;
@@ -815,13 +812,13 @@ internal class frmBackup : Form
     private void XbPlaceClose()
     {
         if (btnClose == null || btnClose.IsDisposed || pnlHeader == null) return;
-        // badge centre ~ (W - 19, 19): sits on the header's top-right corner like a patch
+        // red rounded-square button inside the band above the 3px underline, at its right end
         int w = Math.Max(pnlHeader.Width, ClientSize.Width);   // header spans the form; layout may still be suspended
-        btnClose.Location = new Point(Math.Max(0, w - btnClose.Width - Xb(1)), Xb(1));
+        btnClose.Bounds = ExpressHeaderClose.Place(w, Xb(XB_HEAD) - Xb(3));
         btnClose.BringToFront();
     }
 
-    // Round red "X" badge (shared look across popups). Background gradient is painted by the caller.
+    // Red rounded-square "X" button (PAYMENT DETAILS look). Background gradient is painted by the caller.
     private void XbCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
     {
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
@@ -833,29 +830,7 @@ internal class frmBackup : Form
                 using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
                     g.FillRectangle(shine, 0, 0, c.Width, shineH);
         }
-        float d = Xbf(30f + (hot && !down ? 2f : 0f));
-        float cx = c.Width / 2f, cy = (c.Height - Xbf(2)) / 2f + (down ? Xbf(1f) : 0f);
-        RectangleF o = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
-        if (!down)
-        {
-            using (SolidBrush s1 = new SolidBrush(Color.FromArgb(38, 0, 0, 0)))
-                g.FillEllipse(s1, o.X - Xbf(0.5f), o.Y + Xbf(1.5f), o.Width + Xbf(1f), o.Height + Xbf(1f));
-            using (SolidBrush s2 = new SolidBrush(Color.FromArgb(48, 0, 0, 0)))
-                g.FillEllipse(s2, o.X + Xbf(0.5f), o.Y + Xbf(1.5f), o.Width - Xbf(1f), o.Height - Xbf(0.5f));
-        }
-        Color fill = down ? Color.FromArgb(153, 27, 27) : hot ? Color.White : red;
-        Color ring = hot && !down ? red : Color.White;
-        Color xc = hot && !down ? red : Color.White;
-        using (SolidBrush b = new SolidBrush(fill)) g.FillEllipse(b, o);
-        using (Pen p = new Pen(ring, Xbf(2f))) g.DrawEllipse(p, RectangleF.Inflate(o, -Xbf(1f), -Xbf(1f)));
-        float h = d * 0.19f;
-        using (Pen x = new Pen(xc, Xbf(2.6f)))
-        {
-            x.StartCap = System.Drawing.Drawing2D.LineCap.Round;
-            x.EndCap = System.Drawing.Drawing2D.LineCap.Round;
-            g.DrawLine(x, cx - h, cy - h, cx + h, cy + h);
-            g.DrawLine(x, cx + h, cy - h, cx - h, cy + h);
-        }
+        ExpressHeaderClose.Paint(g, c.ClientSize, hot, down);
     }
 
     private Rectangle XbTabRect(int i)

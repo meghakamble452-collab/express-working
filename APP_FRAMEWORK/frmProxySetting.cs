@@ -251,7 +251,6 @@ public class frmProxySetting : Form
         btnClose.BackgroundImage = null;
         btnClose.Zoom = 0;
         btnClose.Cursor = Cursors.Hand;
-        btnClose.Size = new Size(Px(36), Px(37));   // round corner badge (30px circle + hover growth + shadow)
         btnClose.Paint -= PxClosePaint;
         btnClose.Paint += PxClosePaint;
         btnClose.MouseEnter += delegate { pxCloseHot = true; btnClose.Invalidate(); };
@@ -259,10 +258,8 @@ public class frmProxySetting : Form
         btnClose.MouseDown += delegate { pxCloseDown = true; btnClose.Invalidate(); };
         btnClose.MouseUp += delegate { pxCloseDown = false; if (!btnClose.IsDisposed) btnClose.Invalidate(); };
 
-        // Close is shown as a "sticker" badge on the window's top-right corner (half outside the popup).
-        // The in-header button is only hidden; its Click handler is what the sticker calls.
-        btnClose.Visible = false;
-        PxInitSticker(delegate { btnClose_Click_1(btnClose, EventArgs.Empty); });
+        // Close is the red rounded-square button inside the header's right end (PAYMENT DETAILS look).
+        // It is the original btnClose itself, so a click runs its own btnClose_Click_1 exactly as before.
 
         // ---------- cards (the existing group boxes) ----------
         int x = 12, w = PX_W - 24, y = PX_HEAD + 12;
@@ -342,12 +339,12 @@ public class frmProxySetting : Form
     private void PxPlaceClose()
     {
         if (btnClose == null || btnClose.IsDisposed) return;
-        // badge centre ~ (W - 19, 19): sits on the header's top-right corner like a patch
-        btnClose.Location = new Point(Math.Max(0, pnlHeader.Width - btnClose.Width - Px(1)), Px(1));
+        // red rounded-square button inside the band above the 3px underline, at its right end
+        btnClose.Bounds = ExpressHeaderClose.Place(pnlHeader.Width, pnlHeader.Height - Px(3));
         btnClose.BringToFront();
     }
 
-    // Round red "X" badge (shared look across popups). Background is painted by the caller.
+    // Red rounded-square "X" button (PAYMENT DETAILS look). Background is painted by the caller.
     private void PxCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -359,28 +356,7 @@ public class frmProxySetting : Form
                 using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
                     g.FillRectangle(shine, 0, 0, c.Width, shineH);
         }
-        float d = Pxf(30f + (hot && !down ? 2f : 0f));
-        float cx = c.Width / 2f, cy = (c.Height - Pxf(2)) / 2f + (down ? Pxf(1f) : 0f);
-        RectangleF o = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
-        if (!down)
-        {
-            using (SolidBrush s1 = new SolidBrush(Color.FromArgb(38, 0, 0, 0)))
-                g.FillEllipse(s1, o.X - Pxf(0.5f), o.Y + Pxf(1.5f), o.Width + Pxf(1f), o.Height + Pxf(1f));
-            using (SolidBrush s2 = new SolidBrush(Color.FromArgb(48, 0, 0, 0)))
-                g.FillEllipse(s2, o.X + Pxf(0.5f), o.Y + Pxf(1.5f), o.Width - Pxf(1f), o.Height - Pxf(0.5f));
-        }
-        Color fill = down ? Color.FromArgb(153, 27, 27) : hot ? Color.White : red;
-        Color ring = hot && !down ? red : Color.White;
-        Color xc = hot && !down ? red : Color.White;
-        using (SolidBrush b = new SolidBrush(fill)) g.FillEllipse(b, o);
-        using (Pen p = new Pen(ring, Pxf(2f))) g.DrawEllipse(p, RectangleF.Inflate(o, -Pxf(1f), -Pxf(1f)));
-        float h = d * 0.19f;
-        using (Pen x = new Pen(xc, Pxf(2.6f)))
-        {
-            x.StartCap = LineCap.Round; x.EndCap = LineCap.Round;
-            g.DrawLine(x, cx - h, cy - h, cx + h, cy + h);
-            g.DrawLine(x, cx + h, cy - h, cx - h, cy + h);
-        }
+        ExpressHeaderClose.Paint(g, c.ClientSize, hot, down);
     }
 
     private void PxCard(GroupBox g, string title, string sub, string icon)

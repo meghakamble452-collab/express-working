@@ -1782,7 +1782,6 @@ public class Freecharge : Form
             bunifuImageButton1.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             bunifuImageButton1.Visible = true;
             bunifuImageButton1.Zoom = 0;
-            bunifuImageButton1.Size = new Size(Fx(36), Fx(37));   // round corner badge (30px circle + hover growth + shadow)
             bunifuImageButton1.BackColor = Color.Transparent;
             bunifuImageButton1.BackgroundImage = null;
             bunifuImageButton1.Cursor = Cursors.Hand;
@@ -1794,10 +1793,8 @@ public class Freecharge : Form
             bunifuImageButton1.MouseUp += delegate { fxCloseDown = false; if (!bunifuImageButton1.IsDisposed) bunifuImageButton1.Invalidate(); };
             FxPlaceClose(null, EventArgs.Empty);
 
-            // Close is shown as a "sticker" badge on the window's top-right corner (half outside the popup).
-            // The in-header button is only hidden; its Click handler is what the sticker calls.
-            bunifuImageButton1.Visible = false;
-            FxInitSticker(delegate { bunifuImageButton1_Click_1(bunifuImageButton1, EventArgs.Empty); });
+            // Close is the red rounded-square button inside the header's right end (PAYMENT DETAILS look).
+            // It is the original header button itself, so a click runs its own bunifuImageButton1_Click_1 as before.
         }
         // Second (form-level) close control stays hidden so only the header one shows.
         if (btnClose != null) btnClose.Visible = false;
@@ -2023,12 +2020,12 @@ public class Freecharge : Form
     private void FxPlaceClose(object sender, EventArgs e)
     {
         if (bunifuImageButton1 == null || bunifuImageButton1.IsDisposed || pnlHeader == null) return;
-        // badge centre ~ (W - 19, 19): sits on the header's top-right corner like a patch
-        bunifuImageButton1.Location = new Point(Math.Max(0, pnlHeader.Width - bunifuImageButton1.Width - Fx(1)), Fx(1));
+        // red rounded-square button inside the band above the 3px underline, at its right end
+        bunifuImageButton1.Bounds = ExpressHeaderClose.Place(pnlHeader.Width, pnlHeader.Height - Fx(3));
         bunifuImageButton1.BringToFront();
     }
 
-    // Round red "X" badge (shared look across popups). Background gradient is painted by the caller.
+    // Red rounded-square "X" button (PAYMENT DETAILS look). Background gradient is painted by the caller.
     private void FxCloseBadge(Graphics g, Control c, bool hot, bool down, Color red)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -2040,28 +2037,7 @@ public class Freecharge : Form
                 using (SolidBrush shine = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
                     g.FillRectangle(shine, 0, 0, c.Width, shineH);
         }
-        float d = Fxf(30f + (hot && !down ? 2f : 0f));
-        float cx = c.Width / 2f, cy = (c.Height - Fxf(2)) / 2f + (down ? Fxf(1f) : 0f);
-        RectangleF o = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
-        if (!down)
-        {
-            using (SolidBrush s1 = new SolidBrush(Color.FromArgb(38, 0, 0, 0)))
-                g.FillEllipse(s1, o.X - Fxf(0.5f), o.Y + Fxf(1.5f), o.Width + Fxf(1f), o.Height + Fxf(1f));
-            using (SolidBrush s2 = new SolidBrush(Color.FromArgb(48, 0, 0, 0)))
-                g.FillEllipse(s2, o.X + Fxf(0.5f), o.Y + Fxf(1.5f), o.Width - Fxf(1f), o.Height - Fxf(0.5f));
-        }
-        Color fill = down ? Color.FromArgb(153, 27, 27) : hot ? Color.White : red;
-        Color ring = hot && !down ? red : Color.White;
-        Color xc = hot && !down ? red : Color.White;
-        using (SolidBrush b = new SolidBrush(fill)) g.FillEllipse(b, o);
-        using (Pen p = new Pen(ring, Fxf(2f))) g.DrawEllipse(p, RectangleF.Inflate(o, -Fxf(1f), -Fxf(1f)));
-        float h = d * 0.19f;
-        using (Pen x = new Pen(xc, Fxf(2.6f)))
-        {
-            x.StartCap = LineCap.Round; x.EndCap = LineCap.Round;
-            g.DrawLine(x, cx - h, cy - h, cx + h, cy + h);
-            g.DrawLine(x, cx + h, cy - h, cx - h, cy + h);
-        }
+        ExpressHeaderClose.Paint(g, c.ClientSize, hot, down);
     }
 
     private void FxHover(Control c)

@@ -150,9 +150,7 @@ internal class frmPayment : Form
         btnCancel.MouseLeave += delegate { xpCloseHot = false; xpCloseDown = false; btnCancel.Invalidate(); };
         btnCancel.MouseDown += delegate { xpCloseDown = true; btnCancel.Invalidate(); };
         btnCancel.MouseUp += delegate { xpCloseDown = false; if (!btnCancel.IsDisposed) btnCancel.Invalidate(); };
-        // close shown as the corner sticker; it calls the same btnCancel_Click (nothing reads btnCancel.Visible)
-        btnCancel.Visible = false;
-        StInitSticker(delegate { btnCancel_Click(btnCancel, EventArgs.Empty); });
+        // close is btnCancel itself, inside the header; its Click runs the same btnCancel_Click as before
 
         // ---- message ----
         lblError.AutoSize = false;
@@ -342,10 +340,10 @@ internal class frmPayment : Form
             int btnY = h - m - btnH;
 
             pnlHeader.SetBounds(0, 0, w, head);
-            // close = round red badge in the top-right corner: 30px disc, 3px from the right edge,
-            // vertically centred in the band above the 3px underline (header band 39 >= 36)
-            int bb = XpS(36), ch = XpS(26);
-            btnCancel.SetBounds(w - bb, Math.Max(0, (head - XpS(3) - bb) / 2), bb, bb);
+            // close = red rounded-square button inside the header's right end (PAYMENT DETAILS look),
+            // vertically centred in the band above the 3px underline
+            int ch = XpS(26);
+            btnCancel.Bounds = APP_FRAMEWORK.ExpressHeaderClose.Place(w, head - XpS(3));
             tktname.SetBounds(XpS(46), 0, btnCancel.Left - XpS(52), head - XpS(3));
             btnNxt.SetBounds(btnCancel.Left - XpS(42), (head - XpS(3) - ch) / 2, XpS(36), ch);
             btnCancel.BringToFront();
@@ -734,38 +732,8 @@ internal class frmPayment : Form
             using (SolidBrush nb = new SolidBrush(XP_NAVY))
                 g.FillRectangle(nb, 0, uy, c.Width, XpS(3));
 
-        // Round red badge patched on the corner: shadow, white ring, red disc, bold white X.
-        // Hover: grows 2px, white disc + red X + red ring. Pressed: dark red, 1px down.
-        bool hot = xpCloseHot && !xpCloseDown, down = xpCloseDown;
-        float k = xpK;
-        float d = (30f + (hot ? 2f : 0f)) * k;
-        float cx = Math.Min(c.Width, c.Height) / 2f, cy = cx + (down ? k : 0f);
-        RectangleF disc = new RectangleF(cx - d / 2f, cy - d / 2f, d, d);
-        if (!down)
-        {
-            using (SolidBrush s1 = new SolidBrush(Color.FromArgb(34, 0, 0, 0)))
-                g.FillEllipse(s1, disc.X - 0.5f * k, disc.Y + 2.4f * k, disc.Width + k, disc.Height + 0.4f * k);
-            using (SolidBrush s2 = new SolidBrush(Color.FromArgb(46, 0, 0, 0)))
-                g.FillEllipse(s2, disc.X + 0.5f * k, disc.Y + 1.4f * k, disc.Width - k, disc.Height - 0.4f * k);
-        }
-        Color red = Color.FromArgb(220, 38, 38);
-        Color ring = hot ? red : Color.White;
-        Color fill = down ? Color.FromArgb(153, 27, 27) : hot ? Color.White : red;
-        Color glyph = hot ? red : Color.White;
-        using (SolidBrush rb = new SolidBrush(ring)) g.FillEllipse(rb, disc);
-        RectangleF inner = RectangleF.Inflate(disc, -2f * k, -2f * k);
-        using (SolidBrush fb = new SolidBrush(fill)) g.FillEllipse(fb, inner);
-        if (!hot && !down)
-            using (SolidBrush gl = new SolidBrush(Color.FromArgb(38, 255, 255, 255)))
-                g.FillEllipse(gl, inner.X + inner.Width * 0.18f, inner.Y + 1.5f * k, inner.Width * 0.64f, inner.Height * 0.42f);
-        float a = d * 0.17f;
-        using (Pen x = new Pen(glyph, 2.6f * k))
-        {
-            x.StartCap = LineCap.Round;
-            x.EndCap = LineCap.Round;
-            g.DrawLine(x, cx - a, cy - a, cx + a, cy + a);
-            g.DrawLine(x, cx + a, cy - a, cx - a, cy + a);
-        }
+        // Red rounded-square button (PAYMENT DETAILS look): lighter on hover, darker + 1px down when pressed.
+        APP_FRAMEWORK.ExpressHeaderClose.Paint(g, c.ClientSize, xpCloseHot && !xpCloseDown, xpCloseDown);
     }
 
     private void ByteNovaFormPaint(object sender, PaintEventArgs e)

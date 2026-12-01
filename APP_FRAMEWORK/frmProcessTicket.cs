@@ -2137,7 +2137,6 @@ internal class frmProcessTicket : Form
         if (btnClose != null)
         {
             btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-            btnClose.Size = new Size(XhS(XH_BADGE_BOX), XhS(XH_BADGE_BOX));   // round corner badge + shadow room
             btnClose.BackColor = Color.Transparent;
             btnClose.Image = null;
             btnClose.ImageActive = null;
@@ -2151,11 +2150,8 @@ internal class frmProcessTicket : Form
             btnClose.MouseUp += delegate { xhCloseDown = false; if (!btnClose.IsDisposed) btnClose.Invalidate(); };
             XhPlaceClose(null, EventArgs.Empty);
 
-            // PROTOTYPE: the close is shown as a "sticker" badge on the window's top-right corner
-            // (a separate layered owned window, half outside the popup). The in-header button is only
-            // hidden; its Click handler is what the sticker calls, so closing behaves exactly the same.
-            btnClose.Visible = false;
-            XhInitSticker();
+            // Close is the red rounded-square button inside the header's right end (PAYMENT DETAILS look).
+            // It is the original btnClose itself, so a click runs its own btnClose_Click exactly as before.
         }
 
         // Body begins below the header.
@@ -2218,11 +2214,9 @@ internal class frmProcessTicket : Form
     private void XhPlaceClose(object sender, EventArgs e)
     {
         if (btnClose == null || btnClose.IsDisposed || PanelHelder == null) return;
-        int box = XhS(XH_BADGE_BOX);
-        if (btnClose.Width != box || btnClose.Height != box)
-            btnClose.Size = new Size(box, box);
-        btnClose.Location = new Point(Math.Max(0, PanelHelder.Width - box),
-            Math.Max(0, (PanelHelder.Height - XhS(3) - box) / 2));
+        // red rounded-square button inside the band above the navy underline, at its right end
+        Rectangle cb = ExpressHeaderClose.Place(PanelHelder.Width, PanelHelder.Height - XhS(3));
+        if (btnClose.Bounds != cb) btnClose.Bounds = cb;
         btnClose.BringToFront();
     }
 
@@ -2563,7 +2557,7 @@ internal class frmProcessTicket : Form
         if (info.Length > 0)
         {
             int px = (int)Math.Round(c.Padding.Left / k) + ns.Width + 10;
-            // leave room for the corner sticker (it covers the header's top-right corner)
+            // stop short of the in-header close button
             int maxRight = (btnClose != null && btnClose.Visible ? (int)Math.Round(btnClose.Left / k) : cw - 26) - 8;
             Size isz = XtArt.Measure(g, info, xhFInfo, Size.Empty, TextFormatFlags.NoPadding);
             int pw = Math.Min(isz.Width + 18, Math.Max(0, maxRight - px));
@@ -2680,10 +2674,8 @@ internal class frmProcessTicket : Form
             using (SolidBrush nb = new SolidBrush(XH_NAVY))
                 g.FillRectangle(nb, 0, uy, c.Width, u3);
 
-        // Round red badge patched on the corner (logical 36px box under the k transform).
-        GraphicsState xs = XtArt.Begin(g, XhK);
-        try { XhDrawBadge(g, (int)Math.Round(Math.Min(c.Width, c.Height) / XhK), xhCloseHot, xhCloseDown); }
-        finally { XtArt.End(g, xs); }
+        // Red rounded-square close button (PAYMENT DETAILS look).
+        ExpressHeaderClose.Paint(g, c.ClientSize, xhCloseHot, xhCloseDown);
     }
 
     protected override void Dispose(bool disposing)

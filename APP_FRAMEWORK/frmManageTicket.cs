@@ -835,7 +835,6 @@ internal class frmManageTicket : Form
     private Rectangle mtCard;
     private int mtHotRow = -1, mtHotCol = -1, mtDownRow = -1, mtDownCol = -1;
     private bool mtCloseHot, mtCloseDown;
-    private ExpressCloseSticker closeSticker;
     private readonly Dictionary<Button, int> mtBtnState = new Dictionary<Button, int>();
 
     private void ApplyByteNovaNovaStyle()
@@ -867,7 +866,6 @@ internal class frmManageTicket : Form
         btnClose.BackColor = Color.Transparent;
         btnClose.Cursor = Cursors.Hand;
         btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        btnClose.Size = new Size(MtS(CB_BOX), MtS(CB_BOX));    // round red badge patched on the top-right corner
         pnlHeader.Resize -= MtPlaceClose;
         pnlHeader.Resize += MtPlaceClose;
         MtPlaceClose(null, EventArgs.Empty);
@@ -879,11 +877,8 @@ internal class frmManageTicket : Form
         btnClose.MouseUp += delegate { mtCloseDown = false; if (!btnClose.IsDisposed) btnClose.Invalidate(); };
         btnClose.BringToFront();
 
-        // Close is shown as a "sticker" badge on the window's top-right corner (half outside the popup).
-        // The in-header button is only hidden; the sticker raises its own Click (same handlers, same sender).
-        btnClose.Visible = false;
-        if (closeSticker == null)
-            closeSticker = ExpressCloseSticker.Attach(this, delegate { if (!btnClose.IsDisposed) InvokeOnClick(btnClose, EventArgs.Empty); });
+        // Close is the red rounded-square button inside the header's right end (PAYMENT DETAILS look).
+        // It is the original btnClose itself, so a click raises its own Click (same handlers, same sender).
 
         // ---- table card ----
         mtCard = new Rectangle(M, HEAD + MtS(12), W - M * 2, H - HEAD - MtS(12) - MtS(70));
@@ -1105,11 +1100,10 @@ internal class frmManageTicket : Form
     private void MtPlaceClose(object sender, EventArgs e)
     {
         if (btnClose == null || btnClose.IsDisposed || pnlHeader == null) return;
-        // badge centre sits ~19px in from the top-right corner (patch on the corner), fully inside the header
+        // red rounded-square button inside the header's right end (above the orange bottom bar)
         int w = pnlHeader.Width > 0 ? pnlHeader.Width : ClientSize.Width;
-        int box = MtS(CB_BOX);
-        btnClose.Size = new Size(box, box);
-        btnClose.Location = new Point(Math.Max(0, w - box), MtS(CB_TOP));
+        int h = (pnlHeader.Height > 0 ? pnlHeader.Height : MtS(MT_HEAD)) - MtS(3);
+        btnClose.Bounds = ExpressHeaderClose.Place(w, h);
         btnClose.BringToFront();
     }
 
@@ -1260,52 +1254,7 @@ internal class frmManageTicket : Form
             new Rectangle(-c.Left, -c.Top, pw, ph), MT_HEAD_L, MT_HEAD_R, LinearGradientMode.Horizontal))
             g.FillRectangle(bg, 0, 0, c.Width, c.Height);
 
-        if (mtK != 1f) g.ScaleTransform(mtK, mtK);   // badge geometry is drawn in 100% units
-        CbDrawCloseBadge(g, mtCloseHot, mtCloseDown);
-    }
-
-    // ---- round red close badge, patched on the popup's top-right corner ----
-    // Control is CB_BOX square; circle (30px, 32px on hover) centred at (CB_C, CB_C) leaves room for the shadow.
-    private const int CB_BOX = 36, CB_TOP = 2;
-    private const float CB_C = 17f;
-
-    private static void CbDrawCloseBadge(Graphics g, bool hot, bool down)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        float R = hot && !down ? 16f : 15f;
-        float cx = CB_C, cy = CB_C + (down ? 1f : 0f);
-
-        if (!down)
-        {
-            using (SolidBrush s1 = new SolidBrush(Color.FromArgb(28, 0, 0, 0)))
-                g.FillEllipse(s1, cx - R - 1.5f, cy - R + 0.5f, (R + 1.5f) * 2, (R + 1.5f) * 2);
-            using (SolidBrush s2 = new SolidBrush(Color.FromArgb(55, 60, 0, 0)))
-                g.FillEllipse(s2, cx - R, cy - R + 1.6f, R * 2, R * 2);
-        }
-
-        RectangleF disc = new RectangleF(cx - R, cy - R, R * 2, R * 2);
-        Color ring = hot && !down ? Color.FromArgb(220, 38, 38) : Color.White;
-        Color glyph = hot && !down ? Color.FromArgb(220, 38, 38) : Color.White;
-        if (down)
-            using (SolidBrush b = new SolidBrush(Color.FromArgb(153, 27, 27))) g.FillEllipse(b, disc);
-        else if (hot)
-            using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b, disc);
-        else
-            using (LinearGradientBrush b = new LinearGradientBrush(disc, Color.FromArgb(239, 68, 68), Color.FromArgb(220, 38, 38), LinearGradientMode.Vertical))
-                g.FillEllipse(b, disc);
-
-        using (Pen p = new Pen(ring, 2f))
-            g.DrawEllipse(p, cx - R + 1f, cy - R + 1f, R * 2 - 2f, R * 2 - 2f);
-
-        float a = R * 0.34f;
-        using (Pen x = new Pen(glyph, 2.6f))
-        {
-            x.StartCap = LineCap.Round;
-            x.EndCap = LineCap.Round;
-            g.DrawLine(x, cx - a, cy - a, cx + a, cy + a);
-            g.DrawLine(x, cx + a, cy - a, cx - a, cy + a);
-        }
+        ExpressHeaderClose.Paint(g, c.ClientSize, mtCloseHot, mtCloseDown);
     }
 
     private void MtFooterPaint(object sender, PaintEventArgs e)
@@ -2758,6 +2707,64 @@ internal sealed class ExpressCloseSticker : NativeWindow, IDisposable
             }
         }
         base.WndProc(ref m);
+    }
+}
+
+// ===== Express in-header close button (shared by the Express popups; visual only) =====
+// The look of the PAYMENT DETAILS popup (frmCombine): a red rounded-square button with a white X,
+// sitting INSIDE the header bar at its right end. Only placement + painting live here; the popups keep
+// their own close control, so a click still raises that control's own Click (same handlers, same path).
+internal static class ExpressHeaderClose
+{
+    /// <summary>Button bounds inside a header of the given size (frmCombine: 30x26 in a 48px header, 16px from the right).</summary>
+    public static Rectangle Place(int headerWidth, int headerHeight)
+    {
+        int h = Math.Max(16, (int)Math.Round(headerHeight * 26f / 48f));
+        int w = (int)Math.Round(h * 30f / 26f);
+        int right = Math.Max(4, (int)Math.Round(headerHeight / 3f));
+        int y = Math.Max(0, (headerHeight - h) / 2);
+        return new Rectangle(Math.Max(0, headerWidth - right - w), y, w, h);
+    }
+
+    /// <summary>Paints the button over the whole client area of the close control.</summary>
+    public static void Paint(Graphics g, Size client, bool hot, bool down)
+    {
+        if (g == null) return;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+        Rectangle r = new Rectangle(1, 1, client.Width - 3, client.Height - 3);
+        if (down) r.Offset(0, 1);
+        if (r.Width < 4 || r.Height < 4) return;
+        float s = r.Height / 23f;   // 1.0 at frmCombine's size (26px control)
+
+        Color top = Color.FromArgb(239, 68, 68), bot = Color.FromArgb(205, 32, 38);
+        if (down) { top = Color.FromArgb(185, 28, 28); bot = Color.FromArgb(160, 20, 24); }
+        else if (hot) { top = Color.FromArgb(248, 100, 100); bot = Color.FromArgb(226, 48, 52); }
+
+        int rad = Math.Max(2, (int)Math.Round(7f * s));
+        using (GraphicsPath p = new GraphicsPath())
+        {
+            int d = Math.Min(rad * 2, Math.Min(r.Width, r.Height));
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            using (LinearGradientBrush b = new LinearGradientBrush(r, top, bot, LinearGradientMode.Vertical))
+                g.FillPath(b, p);
+            using (Pen edge = new Pen(Color.FromArgb(90, 255, 255, 255), Math.Max(1f, s)))
+                g.DrawPath(edge, p);
+        }
+
+        float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, a = 4.5f * s;
+        using (Pen x = new Pen(Color.White, 2f * s))
+        {
+            x.StartCap = LineCap.Round;
+            x.EndCap = LineCap.Round;
+            g.DrawLine(x, cx - a, cy - a, cx + a, cy + a);
+            g.DrawLine(x, cx + a, cy - a, cx - a, cy + a);
+        }
     }
 }
 
