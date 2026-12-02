@@ -7329,6 +7329,22 @@ internal static class XtArt
         return k > 1.001f ? k : 1f;
     }
 
+    // Real system DPI, usable before the control has a handle (constructor time).
+    // Dpi() alone returns 1f there because DeviceDpi is still 96.
+    public static float DpiNow(Control c)
+    {
+        try
+        {
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+            {
+                float k = g.DpiX / 96f;
+                if (k > 1.001f) return k;
+            }
+        }
+        catch { }
+        return Dpi(c);
+    }
+
     public static int S(int v, float k)
     {
         return k == 1f ? v : (int)Math.Round(v * k);

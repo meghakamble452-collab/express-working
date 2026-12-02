@@ -108,6 +108,8 @@ internal class frmProcessTicket : Form
         InitializeComponent();
         this.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath);
         ApplyByteNovaLatestUI();
+        DpiChanged += XhDpiChanged;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += XhDisplayChanged;
         list_2 = new List<TCntrl>();
     }
 
@@ -784,7 +786,7 @@ internal class frmProcessTicket : Form
                 StatClass.int_MaxPair = Program.unpaidpair;
             }
             if (StatClass.int_MaxPair < 1) StatClass.int_MaxPair = 1;
-            if (Program.IsDemo) StatClass.int_MaxPair = 1;
+            if (Program.IsDemo) StatClass.int_MaxPair = 2;
             if (num < StatClass.int_MaxPair)
             {
                 try
@@ -841,49 +843,58 @@ internal class frmProcessTicket : Form
                             {
                                 frmProcessTicket2.StartPosition = FormStartPosition.Manual;
                                 frmProcessTicket2.Top = openForm.Top;
-                                int num2 = openForm.Width * num + openForm.Left;
-                                if (num2 <= Screen.PrimaryScreen.Bounds.Width - (base.Width - 50))
-                                {
-                                    frmProcessTicket2.Left = num2 + num * 2;
-                                }
-                                else
-                                {
-                                    if (totalw == 0)
-                                    {
-                                        totalw = num;
-                                        numleft = 5;
-                                        if (!line2)
-                                        {
-                                            line2 = true;
-                                            top = openForm.Top + base.Height;
-                                        }
-                                        else if (line3)
-                                        {
-                                            if (!line4)
-                                            {
-                                                totalw /= 3;
-                                                line4 = true;
-                                                top = openForm.Top + base.Height + base.Height + base.Height;
-                                            }
-                                            else
-                                            {
-                                                totalw /= 4;
-                                                line4 = true;
-                                                top = openForm.Top + base.Height + top;
-                                            }
-                                        }
-                                        else
-                                        {
-                                            totalw /= 2;
-                                            line3 = true;
-                                            top = openForm.Top + base.Height + base.Height;
-                                        }
-                                    }
-                                    frmProcessTicket2.Left = numleft + numlR * 2;
-                                    frmProcessTicket2.Top = top + 2;
-                                    numleft += openForm.Width + 2;
-                                    totalw--;
-                                }
+                                //int num2 = openForm.Width * num + openForm.Left;
+                                //if (num2 <= Screen.PrimaryScreen.Bounds.Width - (base.Width - 50))
+                                //{
+                                //    frmProcessTicket2.Left = num2 + num * 2;
+                                //}
+                                //else
+                                //{
+                                //    if (totalw == 0)
+                                //    {
+                                //        totalw = num;
+                                //        numleft = 5;
+                                //        if (!line2)
+                                //        {
+                                //            line2 = true;
+                                //            top = openForm.Top + base.Height;
+                                //        }
+                                //        else if (line3)
+                                //        {
+                                //            if (!line4)
+                                //            {
+                                //                totalw /= 3;
+                                //                line4 = true;
+                                //                top = openForm.Top + base.Height + base.Height + base.Height;
+                                //            }
+                                //            else
+                                //            {
+                                //                totalw /= 4;
+                                //                line4 = true;
+                                //                top = openForm.Top + base.Height + top;
+                                //            }
+                                //        }
+                                //        else
+                                //        {
+                                //            totalw /= 2;
+                                //            line3 = true;
+                                //            top = openForm.Top + base.Height + base.Height;
+                                //        }
+                                //    }
+                                //    frmProcessTicket2.Left = numleft + numlR * 2;
+                                //    frmProcessTicket2.Top = top + 2;
+                                //    numleft += openForm.Width + 2;
+                                //    totalw--;
+                                //}
+                                // 3-per-row minimum grid: a row never holds fewer than 3 cards.
+                                int gap = XhS(2);
+                                int usable = Math.Max(1, Screen.PrimaryScreen.Bounds.Width - openForm.Left - XhS(10));
+                                int cols = Math.Max(3, usable / Math.Max(1, openForm.Width + gap));
+                                int slot = Math.Max(1, num) - 1;
+                                int row = slot / cols;
+                                int col = slot % cols;
+                                frmProcessTicket2.Left = openForm.Left + col * (openForm.Width + gap);
+                                frmProcessTicket2.Top = openForm.Top + row * (openForm.Height + gap);
                                 break;
                             }
                         }
@@ -2178,6 +2189,33 @@ internal class frmProcessTicket : Form
         Invalidate(true);
     }
 
+    // ---- live DPI / display change ----
+    private void XhDpiChanged(object sender, DpiChangedEventArgs e) { XhRefreshDpi(); }
+
+    private void XhDisplayChanged(object sender, EventArgs e)
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired) { try { BeginInvoke(new MethodInvoker(XhRefreshDpi)); } catch { } return; }
+        XhRefreshDpi();
+    }
+
+    private void XhRefreshDpi()
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        xhK = 0f;                    // drop the cached factor, recompute from the new DPI
+        ApplyByteNovaLatestUI();     // re-scale header, close button and frame strips
+        XhFitToCard();
+        Invalidate(true);
+    }
+
+    private void XhFitToCard()
+    {
+        if (pnl == null || pnl.Width < 100) return;
+        int w = pnl.Left + pnl.Width + (panel1 != null ? panel1.Width : 0);
+        int h = (PanelHelder != null ? PanelHelder.Height : 0) + pnl.Height + (panel2 != null ? panel2.Height : 0);
+        ClientSize = new Size(w, h);
+    }
+
     private void ByteNovaProcessFormPaint(object sender, PaintEventArgs e)
     {
         if (ClientSize.Width < 2 || ClientSize.Height < 2) return;
@@ -2204,7 +2242,7 @@ internal class frmProcessTicket : Form
 
     // ONE scale factor for this window: k = DeviceDpi / 96 (all XH_* values are 96-DPI pixels).
     private float xhK;
-    private float XhK { get { if (xhK <= 0f) xhK = XtArt.Dpi(this); return xhK; } }
+    private float XhK { get { if (xhK <= 0f) xhK = XtArt.DpiNow(this); return xhK; } }
     private int XhS(int v) { return XtArt.S(v, XhK); }
 
     // Close button = round red badge in the header's top-right corner: 30px disc, 3px from the top
