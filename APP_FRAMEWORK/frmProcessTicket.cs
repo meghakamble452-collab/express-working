@@ -891,7 +891,7 @@ internal class frmProcessTicket : Form
                                 int gap = XhS(2);
                                 int usable = Math.Max(1, Screen.PrimaryScreen.Bounds.Width - openForm.Left - XhS(10));
                                 int cols = Math.Max(3, usable / Math.Max(1, openForm.Width + gap));
-                                int slot = Math.Max(1, num) - 1;
+                                int slot = Math.Max(1, num);
                                 int row = slot / cols;
                                 int col = slot % cols;
                                 frmProcessTicket2.Left = openForm.Left + col * (openForm.Width + gap);
