@@ -770,7 +770,8 @@ internal class frmProcessTicket : Form
     {
         if (WindowCount() < Program.WindowCount)
         {
-            int_0 = Class28.dictionary_9[string_0] + 1;
+            //int_0 = Class28.dictionary_9[string_0] + 1;
+            int_0 = (Class28.dictionary_9.ContainsKey(string_0) ? Class28.dictionary_9[string_0] : 0) + 1;
             int num = int_0;
             string keyStatus = Program.KeyStatus;
             string text = "Paid";
@@ -787,7 +788,7 @@ internal class frmProcessTicket : Form
             }
             if (StatClass.int_MaxPair < 1) StatClass.int_MaxPair = 1;
             if (Program.IsDemo) StatClass.int_MaxPair = 2;
-            if (num < StatClass.int_MaxPair)
+            if (num <= StatClass.int_MaxPair)
             {
                 try
                 {
