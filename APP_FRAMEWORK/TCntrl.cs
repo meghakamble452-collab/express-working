@@ -2363,6 +2363,17 @@ internal class TCntrl : UserControl
         return path;
     }
 
+    // Display only: the wording painted on the status strip. lblStatus.Text itself is never changed
+    // (the booking code reads it), only what the strip shows.
+    private static string XtStatusDisplayText(string status)
+    {
+        if (string.IsNullOrEmpty(status)) return status;
+        const string req = "Requesting for PNR";
+        if (status.StartsWith(req, StringComparison.OrdinalIgnoreCase))
+            return "Getting PNR Info" + status.Substring(req.Length);
+        return status;
+    }
+
     private void ByteNovaStatusTextChanged(object sender, EventArgs e)
     {
         // StatusChange() updates lblStatus.Text. Repaint our custom status strip immediately.
@@ -2661,7 +2672,7 @@ internal class TCntrl : UserControl
         float breath = attention == 1 ? 1f : XtBreathScale();
         Color textC = goldOn ? Color.White : attention != 0 ? deepGold : pal[5];
         Color pillC = goldOn ? Color.FromArgb(146, 64, 14) : attention != 0 ? gold : pal[6];   // number-pill colour
-        XtDrawStatusText(g, liveStatus, new Rectangle(sr.X + 34, sr.Y + 1, sr.Width - 44, sr.Height - 2), textC, breath, goldOn, pillC);
+        XtDrawStatusText(g, XtStatusDisplayText(liveStatus), new Rectangle(sr.X + 34, sr.Y + 1, sr.Width - 44, sr.Height - 2), textC, breath, goldOn, pillC);
 
         // ---- row 1 : Journey + Train / Quota ----
         XtCard(g, XT_ROW1);
@@ -4177,14 +4188,11 @@ internal class TCntrl : UserControl
         int rcy = rib.Y + rib.Height / 2;
         int disc = Math.Min(generic ? 38 : 32, Math.Max(16, rib.Height - 12));
         Rectangle dr = new Rectangle(rib.X + 12, rcy - disc / 2, disc, disc);
-        // dark green filled disc (green-700 -> green-800) with a bold WHITE check
-        using (SolidBrush sh = new SolidBrush(Color.FromArgb(60, 6, 78, 36)))
+        // WHITE disc with a bold GREEN check (on the solid green ribbon)
+        using (SolidBrush sh = new SolidBrush(Color.FromArgb(55, 6, 78, 36)))
             g.FillEllipse(sh, dr.X, dr.Y + 2, dr.Width, dr.Height);
-        using (LinearGradientBrush db = new LinearGradientBrush(dr, Color.FromArgb(21, 128, 61), Color.FromArgb(22, 101, 52), LinearGradientMode.Vertical))
-            g.FillEllipse(db, dr);
-        using (Pen dp = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
-            g.DrawEllipse(dp, dr.X + 1, dr.Y + 1, dr.Width - 2, dr.Height - 2);
-        XtSIcon(g, "check", new RectangleF(dr.X + disc * 0.25f, dr.Y + disc * 0.28f, disc * 0.50f, disc * 0.44f), Color.White, generic ? 4.8f : 4.2f);
+        g.FillEllipse(Brushes.White, dr);
+        XtSIcon(g, "check", new RectangleF(dr.X + disc * 0.25f, dr.Y + disc * 0.28f, disc * 0.50f, disc * 0.44f), Color.FromArgb(22, 163, 74), generic ? 4.8f : 4.2f);
 
         string ampm;
         string time12 = XtTo12h(time, out ampm);
@@ -4205,10 +4213,10 @@ internal class TCntrl : UserControl
             Size ts = XtArt.Measure(g, "Ticket Booked", tf, Size.Empty, TextFormatFlags.NoPadding);
             Size ss = XtArt.Measure(g, "Booking confirmed", sf, Size.Empty, TextFormatFlags.NoPadding);
             int ty = rcy - (ts.Height + 1 + ss.Height) / 2;
-            // dark green on the light ribbon: green-800 title, green-700 subtitle (both bold)
-            XtArt.Text(g, "Ticket Booked", tf, new Rectangle(tx, ty, tw, ts.Height), Color.FromArgb(22, 101, 52),
+            // white on the solid green ribbon: white title, soft-white subtitle (both bold)
+            XtArt.Text(g, "Ticket Booked", tf, new Rectangle(tx, ty, tw, ts.Height), Color.White,
                 TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-            XtArt.Text(g, "Booking confirmed", sf, new Rectangle(tx, ty + ts.Height + 1, tw, ss.Height), Color.FromArgb(21, 128, 61),
+            XtArt.Text(g, "Booking confirmed", sf, new Rectangle(tx, ty + ts.Height + 1, tw, ss.Height), Color.FromArgb(220, 252, 231),
                 TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
         }
 
@@ -4322,25 +4330,25 @@ internal class TCntrl : UserControl
     private static void XtSuccessRibbon(Graphics g, Rectangle rib)
     {
         RectangleF rf = new RectangleF(rib.X, rib.Y, rib.Width - 1, rib.Height - 1);
-        // LIGHT green ribbon: Tailwind green-100 -> green-200, green-300 border, soft gloss.
-        XtFill(g, new RectangleF(rf.X, rf.Y + 2, rf.Width, rf.Height), 12, Color.FromArgb(40, 21, 128, 61), Color.Empty);
+        // SOLID green ribbon: green-500 -> green-600 with a soft top gloss and a diagonal shine.
+        XtFill(g, new RectangleF(rf.X, rf.Y + 2, rf.Width, rf.Height), 12, Color.FromArgb(60, 21, 128, 61), Color.Empty);
         using (GraphicsPath rp = XtRound(rf, 12))
         {
-            using (LinearGradientBrush rb = new LinearGradientBrush(rib, Color.FromArgb(220, 252, 231), Color.FromArgb(187, 247, 208), LinearGradientMode.Horizontal))
+            using (LinearGradientBrush rb = new LinearGradientBrush(rib, Color.FromArgb(34, 197, 94), Color.FromArgb(22, 163, 74), LinearGradientMode.Horizontal))
                 g.FillPath(rb, rp);
             Region oc = g.Clip;
             g.SetClip(rp, CombineMode.Intersect);
             using (LinearGradientBrush gl = new LinearGradientBrush(new RectangleF(rf.X, rf.Y, rf.Width, rf.Height / 2f + 1),
-                Color.FromArgb(110, 255, 255, 255), Color.FromArgb(10, 255, 255, 255), LinearGradientMode.Vertical))
+                Color.FromArgb(70, 255, 255, 255), Color.FromArgb(6, 255, 255, 255), LinearGradientMode.Vertical))
                 g.FillRectangle(gl, rf.X, rf.Y, rf.Width, rf.Height / 2f);
             using (GraphicsPath shn = new GraphicsPath())
             {
                 float sx = rf.X + rf.Width * 0.42f;
                 shn.AddPolygon(new[] { new PointF(sx, rf.Y), new PointF(sx + 46, rf.Y), new PointF(sx + 16, rf.Bottom), new PointF(sx - 30, rf.Bottom) });
-                using (SolidBrush sb = new SolidBrush(Color.FromArgb(40, 255, 255, 255))) g.FillPath(sb, shn);
+                using (SolidBrush sb = new SolidBrush(Color.FromArgb(26, 255, 255, 255))) g.FillPath(sb, shn);
             }
             g.Clip = oc;
-            using (Pen ep = new Pen(Color.FromArgb(134, 239, 172), 1.2f)) g.DrawPath(ep, rp);
+            using (Pen ep = new Pen(Color.FromArgb(21, 128, 61), 1.2f)) g.DrawPath(ep, rp);
         }
     }
 

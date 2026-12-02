@@ -1166,6 +1166,8 @@ public partial class frmLogin : Form
                             string string_5 = "\"";
                             string text13 = method_1(string_3, string_4, string_5);
                             string caption3 = "DeActivate";
+                            if (text13.Contains("\\n")) text13 = text13.Replace("\\n", Environment.NewLine);
+                            if (text13.StartsWith("Payment due")) caption3 = "Payment Due";
                             ShowLoginError(text13, caption3, MessageBoxIcon.Hand);
                             Environment.Exit(0);
                         }
@@ -2651,4 +2653,3 @@ public partial class frmLogin : Form
     {
     }
 }
-

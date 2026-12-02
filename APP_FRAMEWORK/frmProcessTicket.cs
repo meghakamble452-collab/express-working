@@ -2215,7 +2215,15 @@ internal class frmProcessTicket : Form
     {
         if (btnClose == null || btnClose.IsDisposed || PanelHelder == null) return;
         // red rounded-square button inside the band above the navy underline, at its right end
-        Rectangle cb = ExpressHeaderClose.Place(PanelHelder.Width, PanelHelder.Height - XhS(3));
+        int band = PanelHelder.Height - XhS(3);
+        Rectangle cb = ExpressHeaderClose.Place(PanelHelder.Width, band);
+        // a bit bigger here (~30%), still inside the band, same right edge, vertically centred
+        int bh = Math.Min(band - XhS(4), (int)Math.Round(cb.Height * 1.3f));
+        if (bh > cb.Height)
+        {
+            int bw = (int)Math.Round(bh * 30f / 26f);
+            cb = new Rectangle(cb.Right - bw, Math.Max(0, (band - bh) / 2), bw, bh);
+        }
         if (btnClose.Bounds != cb) btnClose.Bounds = cb;
         btnClose.BringToFront();
     }
