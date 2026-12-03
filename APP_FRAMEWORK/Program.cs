@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Management;
@@ -624,6 +626,7 @@ public static class Program
 			{
 				alert.show_(0);
 			}
+            ShowValidityWarning();
             try { using (frmNotice frmNotice1 = new frmNotice()) { frmNotice1.ShowDialog(); } } catch { }
             frmMain_0 = new frmMain();
 			Application.Run(frmMain_0);
@@ -683,7 +686,435 @@ public static class Program
 		}
 	}
 
-	private static bool check_file()
+    private static TimeSpan ValidityLeft()
+    {
+        string a = availtime;
+        if (!string.IsNullOrWhiteSpace(a))
+        {
+            TimeSpan t;
+            if (TimeSpan.TryParse(a, out t) && t.TotalSeconds > 0) return t;
+            double sec;
+            if (double.TryParse(a.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out sec) && sec > 0)
+                return TimeSpan.FromSeconds(sec);
+        }
+        if (ExpiryDay > 0) return TimeSpan.FromDays(ExpiryDay);
+        return TimeSpan.Zero;
+    }
+
+    private static void ShowValidityWarning()
+    {
+        try
+        {
+            TimeSpan left = ValidityLeft();
+            if (left <= TimeSpan.Zero || left.TotalDays > 2.0) return;
+
+            DateTime exp = DateTime.Now + left;
+
+            using (Form f = new ExValidityForm())
+            {
+                f.FormBorderStyle = FormBorderStyle.None;
+                f.StartPosition = FormStartPosition.CenterScreen;
+                f.TopMost = true;
+                f.ShowInTaskbar = false;
+                f.BackColor = Color.White;
+                f.AutoScaleMode = AutoScaleMode.None;
+
+                // ---- design: everything is painted in a 540 x 352 DIP canvas, scaled for DPI ----
+                const float VW = 540f, VH = 352f;
+                float s;
+                using (Graphics dg = f.CreateGraphics()) s = dg.DpiX / 96f;
+                if (s < 1f) s = 1f;
+                f.ClientSize = new Size((int)Math.Round(VW * s), (int)Math.Round(VH * s));
+
+                Font fTitle = new Font("Segoe UI", 19f, FontStyle.Bold, GraphicsUnit.Pixel);
+                Font fSub = new Font("Segoe UI", 12.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+                Font fChip = new Font("Segoe UI", 10.5f, FontStyle.Bold, GraphicsUnit.Pixel);
+                Font fMsg = new Font("Segoe UI Semibold", 15.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+                Font fMsg2 = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel);
+                Font fLbl = new Font("Segoe UI", 9.5f, FontStyle.Bold, GraphicsUnit.Pixel);
+                Font fExpB = new Font("Segoe UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel);
+                Font fExp = new Font("Segoe UI", 12.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+                Font fHint = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Pixel);
+                Font fBtn = new Font("Segoe UI", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel);
+
+                string expText = exp.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture);
+                TimeSpan shown = left;                       // value on the clock (same countdown as before)
+                Stopwatch sw = Stopwatch.StartNew();          // drives the animations only
+                bool btnHot = false, btnDown = false;
+
+                Button ok = new Button();
+                ok.Text = "GOT IT";
+                ok.FlatStyle = FlatStyle.Flat;
+                ok.FlatAppearance.BorderSize = 0;
+                ok.FlatAppearance.MouseOverBackColor = Color.White;
+                ok.FlatAppearance.MouseDownBackColor = Color.White;
+                ok.BackColor = Color.White;
+                ok.Cursor = Cursors.Hand;
+                ok.SetBounds((int)Math.Round(362 * s), (int)Math.Round(288 * s), (int)Math.Round(150 * s), (int)Math.Round(44 * s));
+                ok.Click += delegate { f.Close(); };
+                ok.MouseEnter += delegate { btnHot = true; ok.Invalidate(); };
+                ok.MouseLeave += delegate { btnHot = false; btnDown = false; ok.Invalidate(); };
+                ok.MouseDown += delegate { btnDown = true; ok.Invalidate(); };
+                ok.MouseUp += delegate { btnDown = false; ok.Invalidate(); };
+                ok.Paint += delegate (object bs, PaintEventArgs be)
+                {
+                    Graphics bg = be.Graphics;
+                    bg.Clear(Color.White);
+                    bg.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    bg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    bg.ScaleTransform(s, s);
+                    float dy = btnDown ? 1.5f : 0f;
+                    RectangleF br = new RectangleF(2, 1 + dy, 146, 38);
+                    if (!btnDown)
+                        using (var sp = ExVwRound(new RectangleF(br.X, br.Y + 3, br.Width, br.Height), 10))
+                        using (var sb = new SolidBrush(Color.FromArgb(btnHot ? 70 : 45, 234, 88, 12)))
+                            bg.FillPath(sb, sp);
+                    Color c1 = btnDown ? Color.FromArgb(234, 88, 12) : btnHot ? Color.FromArgb(251, 146, 60) : Color.FromArgb(249, 115, 22);
+                    Color c2 = btnDown ? Color.FromArgb(194, 65, 12) : btnHot ? Color.FromArgb(249, 115, 22) : Color.FromArgb(234, 88, 12);
+                    using (var p = ExVwRound(br, 10))
+                    using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(br, c1, c2, 90f))
+                        bg.FillPath(lb, p);
+                    using (var hp = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
+                        bg.DrawLine(hp, br.X + 10, br.Y + 1.2f, br.Right - 10, br.Y + 1.2f);
+                    // tick + label
+                    SizeF ts = bg.MeasureString(ok.Text, fBtn);
+                    float tx = br.X + (br.Width - ts.Width - 20) / 2f, ty = br.Y + (br.Height - ts.Height) / 2f;
+                    using (var wp = new Pen(Color.White, 2.2f))
+                    {
+                        wp.StartCap = wp.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+                        wp.LineJoin = System.Drawing.Drawing2D.LineJoin.Round;
+                        float cy = br.Y + br.Height / 2f;
+                        bg.DrawLines(wp, new[] { new PointF(tx + 1, cy), new PointF(tx + 5.5f, cy + 4.5f), new PointF(tx + 14, cy - 4.5f) });
+                    }
+                    using (var tb = new SolidBrush(Color.White))
+                        bg.DrawString(ok.Text, fBtn, tb, tx + 20, ty);
+                };
+                f.Controls.Add(ok);
+                f.AcceptButton = ok;
+
+                System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+                t.Interval = 1000;
+                t.Tick += delegate
+                {
+                    TimeSpan r = exp - DateTime.Now;
+                    if (r < TimeSpan.Zero) r = TimeSpan.Zero;
+                    shown = r;
+                    f.Invalidate();
+                };
+                t.Start();
+
+                // animation only: fade-in, pulse ring, sand glass, shimmer, blinking colons
+                f.Opacity = 0;
+                System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer();
+                anim.Interval = 33;
+                anim.Tick += delegate
+                {
+                    double el = sw.Elapsed.TotalSeconds;
+                    if (f.Opacity < 1)
+                    {
+                        double a = Math.Min(1.0, el / 0.25);
+                        f.Opacity = 1 - Math.Pow(1 - a, 3);
+                    }
+                    f.Invalidate();
+                };
+                anim.Start();
+
+                f.FormClosed += delegate
+                {
+                    t.Stop(); t.Dispose();
+                    anim.Stop(); anim.Dispose();
+                    fTitle.Dispose(); fSub.Dispose(); fChip.Dispose(); fMsg.Dispose(); fMsg2.Dispose();
+                    fLbl.Dispose(); fExpB.Dispose(); fExp.Dispose(); fHint.Dispose(); fBtn.Dispose();
+                };
+                f.Paint += delegate (object ps, PaintEventArgs e)
+                {
+                    ExVwPaint(e.Graphics, s, VW, VH, (float)sw.Elapsed.TotalSeconds, shown, expText,
+                              fTitle, fSub, fChip, fMsg, fMsg2, fLbl, fExpB, fExp, fHint);
+                };
+
+                f.ShowDialog();
+            }
+        }
+        catch { }
+    }
+
+    // ===================== Validity popup: design-only helpers =====================
+
+    private sealed class ExValidityForm : Form
+    {
+        public ExValidityForm()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ClassStyle |= 0x20000; // CS_DROPSHADOW
+                return cp;
+            }
+        }
+    }
+
+    private static readonly int[] ExVwSegMask = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };
+
+    private static void ExVwPaint(Graphics g, float s, float W, float H, float tt, TimeSpan shown, string expText,
+                                  Font fTitle, Font fSub, Font fChip, Font fMsg, Font fMsg2, Font fLbl,
+                                  Font fExpB, Font fExp, Font fHint)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.ScaleTransform(s, s);
+        g.Clear(Color.White);
+
+        // ---------- header (navy) ----------
+        RectangleF hdr = new RectangleF(0, 0, W, 80);
+        using (var hb = new System.Drawing.Drawing2D.LinearGradientBrush(hdr, Color.FromArgb(15, 23, 42), Color.FromArgb(30, 41, 82), 0f))
+            g.FillRectangle(hb, hdr);
+        using (var deco = new SolidBrush(Color.FromArgb(10, 255, 255, 255)))
+        {
+            g.FillEllipse(deco, W - 120, -60, 170, 170);
+            g.FillEllipse(deco, W - 210, 30, 110, 110);
+        }
+
+        // saffron strip + moving shimmer
+        RectangleF strip = new RectangleF(0, 80, W, 3.5f);
+        using (var sb = new System.Drawing.Drawing2D.LinearGradientBrush(strip, Color.FromArgb(249, 115, 22), Color.FromArgb(245, 158, 11), 0f))
+            g.FillRectangle(sb, strip);
+        float shx = ((tt % 2.4f) / 2.4f) * (W + 200) - 100;
+        RectangleF shr = new RectangleF(shx - 60, 80, 120, 3.5f);
+        using (var shb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(shr.X - 1, shr.Y, shr.Width + 2, shr.Height),
+                   Color.FromArgb(0, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 0f))
+        {
+            var cb = new System.Drawing.Drawing2D.ColorBlend(3);
+            cb.Colors = new[] { Color.FromArgb(0, 255, 255, 255), Color.FromArgb(170, 255, 255, 255), Color.FromArgb(0, 255, 255, 255) };
+            cb.Positions = new[] { 0f, 0.5f, 1f };
+            shb.InterpolationColors = cb;
+            g.FillRectangle(shb, shr);
+        }
+
+        // badge with pulse rings + hourglass
+        float cx = 50, cy = 40;
+        for (int k = 0; k < 2; k++)
+        {
+            float p = ((tt + k * 0.8f) % 1.6f) / 1.6f;
+            float rr = 22 + 15 * p;
+            using (var rp = new Pen(Color.FromArgb((int)(150 * (1 - p)), 251, 191, 36), 2f))
+                g.DrawEllipse(rp, cx - rr, cy - rr, rr * 2, rr * 2);
+        }
+        RectangleF bdg = new RectangleF(cx - 22, cy - 22, 44, 44);
+        using (var bb = new System.Drawing.Drawing2D.LinearGradientBrush(bdg, Color.FromArgb(251, 146, 60), Color.FromArgb(234, 88, 12), 90f))
+            g.FillEllipse(bb, bdg);
+        using (var bp = new Pen(Color.FromArgb(90, 255, 255, 255), 1.2f))
+            g.DrawEllipse(bp, bdg);
+        float sp = (tt % 3f) / 3f; // sand progress
+        using (var sand = new SolidBrush(Color.FromArgb(235, 255, 247, 237)))
+        {
+            float topY = cy - 7.5f + 6.5f * sp;
+            float topHw = 4.6f * (1 - sp * 0.85f);
+            if (sp < 0.97f)
+                g.FillPolygon(sand, new[] { new PointF(cx - topHw, topY), new PointF(cx + topHw, topY), new PointF(cx, cy - 0.8f) });
+            float botH = 1.5f + 6.5f * sp;
+            float botHw = 1.5f + 4.2f * sp;
+            g.FillPolygon(sand, new[] { new PointF(cx - botHw, cy + 9), new PointF(cx + botHw, cy + 9), new PointF(cx, cy + 9 - botH) });
+            if (sp < 0.95f)
+                g.FillRectangle(sand, cx - 0.6f, cy, 1.2f, 9 - botH + 0.5f);
+        }
+        using (var wp = new Pen(Color.White, 2f))
+        {
+            wp.StartCap = wp.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+            wp.LineJoin = System.Drawing.Drawing2D.LineJoin.Round;
+            g.DrawLine(wp, cx - 8, cy - 11, cx + 8, cy - 11);
+            g.DrawLine(wp, cx - 8, cy + 11, cx + 8, cy + 11);
+            g.DrawPolygon(wp, new[] { new PointF(cx - 6, cy - 11), new PointF(cx + 6, cy - 11), new PointF(cx + 1.2f, cy),
+                                      new PointF(cx + 6, cy + 11), new PointF(cx - 6, cy + 11), new PointF(cx - 1.2f, cy) });
+        }
+
+        using (var tb = new SolidBrush(Color.White))
+            g.DrawString("VALIDITY EXPIRING SOON", fTitle, tb, 86, 16);
+        using (var sb2 = new SolidBrush(Color.FromArgb(148, 163, 184)))
+            g.DrawString("Express Premium  •  Renewal Reminder", fSub, sb2, 88, 45);
+
+        // "ACTION NEEDED" chip with blinking dot
+        string chip = "ACTION NEEDED";
+        SizeF cs = g.MeasureString(chip, fChip);
+        RectangleF cr = new RectangleF(W - 24 - (cs.Width + 26), 28, cs.Width + 26, 24);
+        using (var cp = ExVwRound(cr, 12))
+        {
+            using (var cfb = new SolidBrush(Color.FromArgb(38, 251, 191, 36))) g.FillPath(cfb, cp);
+            using (var cpp = new Pen(Color.FromArgb(160, 251, 191, 36), 1f)) g.DrawPath(cpp, cp);
+        }
+        int dotA = (int)(130 + 125 * Math.Abs(Math.Sin(tt * Math.PI)));
+        using (var db = new SolidBrush(Color.FromArgb(dotA, 251, 191, 36)))
+            g.FillEllipse(db, cr.X + 9, cr.Y + 9, 6, 6);
+        using (var ctb = new SolidBrush(Color.FromArgb(253, 230, 138)))
+            g.DrawString(chip, fChip, ctb, cr.X + 18, cr.Y + (cr.Height - cs.Height) / 2f);
+
+        // ---------- message ----------
+        using (var mb = new SolidBrush(Color.FromArgb(15, 23, 42)))
+            g.DrawString("Your Express subscription is about to expire.", fMsg, mb, 27, 98);
+        using (var mb2 = new SolidBrush(Color.FromArgb(71, 85, 105)))
+            g.DrawString("Renew today to keep your bookings running without any interruption.", fMsg2, mb2,
+                         new RectangleF(28, 123, W - 56, 20));
+
+        // ---------- digital wall clock ----------
+        RectangleF pr = new RectangleF(28, 154, W - 56, 116);
+        using (var shp = ExVwRound(new RectangleF(pr.X, pr.Y + 3, pr.Width, pr.Height), 14))
+        using (var shb2 = new SolidBrush(Color.FromArgb(28, 15, 23, 42)))
+            g.FillPath(shb2, shp);
+        using (var pp = ExVwRound(pr, 14))
+        {
+            using (var pb = new System.Drawing.Drawing2D.LinearGradientBrush(pr, Color.FromArgb(22, 30, 48), Color.FromArgb(5, 9, 20), 90f))
+                g.FillPath(pb, pp);
+            using (var pbp = new Pen(Color.FromArgb(51, 65, 85), 1.2f))
+                g.DrawPath(pbp, pp);
+        }
+        using (var ip = ExVwRound(new RectangleF(pr.X + 5, pr.Y + 5, pr.Width - 10, pr.Height - 10), 10))
+        using (var ipp = new Pen(Color.FromArgb(14, 255, 255, 255), 1f))
+            g.DrawPath(ipp, ip);
+        // screws
+        using (var scb = new SolidBrush(Color.FromArgb(51, 65, 85)))
+        using (var scp = new Pen(Color.FromArgb(15, 23, 42), 1f))
+        {
+            PointF[] sc = { new PointF(pr.X + 11, pr.Y + 11), new PointF(pr.Right - 11, pr.Y + 11),
+                            new PointF(pr.X + 11, pr.Bottom - 11), new PointF(pr.Right - 11, pr.Bottom - 11) };
+            foreach (PointF q in sc)
+            {
+                g.FillEllipse(scb, q.X - 3, q.Y - 3, 6, 6);
+                g.DrawLine(scp, q.X - 2, q.Y + 2, q.X + 2, q.Y - 2);
+            }
+        }
+
+        int[] vals = { (int)shown.TotalDays, shown.Hours, shown.Minutes, shown.Seconds };
+        string[] names = { "DAYS", "HOURS", "MINUTES", "SECONDS" };
+        const float dw = 32, dh = 54, dgap = 7, colon = 24;
+        float groupW = dw * 2 + dgap;
+        float totalW = groupW * 4 + colon * 3;
+        float x0 = pr.X + (pr.Width - totalW) / 2f, dy0 = pr.Y + 18;
+        bool colonOn = DateTime.Now.Millisecond < 500;
+        using (var on = new SolidBrush(Color.FromArgb(255, 66, 66)))
+        using (var off = new SolidBrush(Color.FromArgb(13, 239, 68, 68)))
+        using (var glow = new Pen(Color.FromArgb(70, 255, 60, 60), 3.5f))
+        using (var lblB = new SolidBrush(Color.FromArgb(100, 116, 139)))
+        {
+            glow.LineJoin = System.Drawing.Drawing2D.LineJoin.Round;
+            for (int gi = 0; gi < 4; gi++)
+            {
+                float gx = x0 + gi * (groupW + colon);
+                int v = Math.Max(0, Math.Min(99, vals[gi]));
+                ExVwDigit(g, new RectangleF(gx, dy0, dw, dh), v / 10, on, off, glow);
+                ExVwDigit(g, new RectangleF(gx + dw + dgap, dy0, dw, dh), v % 10, on, off, glow);
+
+                SizeF ls = g.MeasureString(names[gi], fLbl);
+                g.DrawString(names[gi], fLbl, lblB, gx + (groupW - ls.Width) / 2f, dy0 + dh + 7);
+
+                if (gi < 3)
+                {
+                    float ccx = gx + groupW + colon / 2f;
+                    Brush cbr = colonOn ? (Brush)on : off;
+                    g.FillEllipse(cbr, ccx - 3.5f, dy0 + 14, 7, 7);
+                    g.FillEllipse(cbr, ccx - 3.5f - 1.6f, dy0 + 34, 7, 7);
+                }
+            }
+        }
+        // time-left bar (out of the 2-day warning window)
+        float frac = (float)Math.Max(0, Math.Min(1, shown.TotalSeconds / (2 * 86400.0)));
+        RectangleF track = new RectangleF(pr.X + 22, pr.Bottom - 15, pr.Width - 44, 4);
+        using (var trp = ExVwRound(track, 2))
+        using (var trb = new SolidBrush(Color.FromArgb(30, 41, 59)))
+            g.FillPath(trb, trp);
+        if (frac > 0.005f)
+        {
+            RectangleF fill = new RectangleF(track.X, track.Y, Math.Max(4, track.Width * frac), track.Height);
+            using (var fp = ExVwRound(fill, 2))
+            using (var fb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(track.X - 1, track.Y, track.Width + 2, track.Height),
+                       Color.FromArgb(239, 68, 68), Color.FromArgb(245, 158, 11), 0f))
+                g.FillPath(fb, fp);
+        }
+
+        // ---------- expiry row ----------
+        float ey = 293;
+        using (var ip2 = new Pen(Color.FromArgb(234, 88, 12), 1.6f))
+        {
+            RectangleF cal = new RectangleF(28, ey + 1, 17, 16);
+            using (var calp = ExVwRound(cal, 3)) g.DrawPath(ip2, calp);
+            g.DrawLine(ip2, cal.X, cal.Y + 5, cal.Right, cal.Y + 5);
+            g.DrawLine(ip2, cal.X + 5, cal.Y - 2, cal.X + 5, cal.Y + 2);
+            g.DrawLine(ip2, cal.Right - 5, cal.Y - 2, cal.Right - 5, cal.Y + 2);
+        }
+        string ek = "Expires on ";
+        using (var eb = new SolidBrush(Color.FromArgb(51, 65, 85)))
+        {
+            g.DrawString(ek, fExp, eb, 52, ey);
+            SizeF eks = g.MeasureString(ek, fExp);
+            using (var eb2 = new SolidBrush(Color.FromArgb(194, 65, 12)))
+                g.DrawString(expText, fExpB, eb2, 52 + eks.Width - 1, ey);
+        }
+        using (var hb2 = new SolidBrush(Color.FromArgb(148, 163, 184)))
+            g.DrawString("Contact your Seller to renew your plan.", fHint, hb2, 52, ey + 21);
+
+        // outer border
+        using (var ob = new Pen(Color.FromArgb(203, 213, 225), 1f))
+            g.DrawRectangle(ob, 0.5f, 0.5f, W - 1, H - 1);
+    }
+
+    private static void ExVwDigit(Graphics g, RectangleF r, int digit, Brush on, Brush off, Pen glow)
+    {
+        float t = r.Width * 0.2f, gp = 1.1f;
+        float xl = r.X + t / 2, xr = r.Right - t / 2;
+        float yt = r.Y + t / 2, ym = r.Y + r.Height / 2, yb = r.Bottom - t / 2;
+        System.Drawing.Drawing2D.GraphicsState st = g.Save();
+        using (var m = new System.Drawing.Drawing2D.Matrix(1, 0, -0.08f, 1, 0.08f * r.Bottom, 0))
+            g.MultiplyTransform(m);   // slight LED-clock lean
+        int mask = ExVwSegMask[((digit % 10) + 10) % 10];
+        PointF[][] seg =
+        {
+            ExVwH(xl, xr, yt, t, gp), // a
+            ExVwV(xr, yt, ym, t, gp), // b
+            ExVwV(xr, ym, yb, t, gp), // c
+            ExVwH(xl, xr, yb, t, gp), // d
+            ExVwV(xl, ym, yb, t, gp), // e
+            ExVwV(xl, yt, ym, t, gp), // f
+            ExVwH(xl, xr, ym, t, gp)  // g
+        };
+        for (int i = 0; i < 7; i++)
+        {
+            if ((mask & (1 << i)) != 0) { g.DrawPolygon(glow, seg[i]); g.FillPolygon(on, seg[i]); }
+            else g.FillPolygon(off, seg[i]);
+        }
+        g.Restore(st);
+    }
+
+    private static PointF[] ExVwH(float xa, float xb, float y, float t, float gp)
+    {
+        float h = t / 2;
+        return new[] { new PointF(xa + gp, y), new PointF(xa + gp + h, y - h), new PointF(xb - gp - h, y - h),
+                       new PointF(xb - gp, y), new PointF(xb - gp - h, y + h), new PointF(xa + gp + h, y + h) };
+    }
+
+    private static PointF[] ExVwV(float x, float ya, float yb, float t, float gp)
+    {
+        float h = t / 2;
+        return new[] { new PointF(x, ya + gp), new PointF(x + h, ya + gp + h), new PointF(x + h, yb - gp - h),
+                       new PointF(x, yb - gp), new PointF(x - h, yb - gp - h), new PointF(x - h, ya + gp + h) };
+    }
+
+    private static System.Drawing.Drawing2D.GraphicsPath ExVwRound(RectangleF r, float rad)
+    {
+        var p = new System.Drawing.Drawing2D.GraphicsPath();
+        float d = Math.Min(rad * 2, Math.Min(r.Width, r.Height));
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    private static bool check_file()
 	{
 		bool result = false;
 		string[] array = new string[42];

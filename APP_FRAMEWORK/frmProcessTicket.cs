@@ -890,7 +890,9 @@ internal class frmProcessTicket : Form
                                 // 3-per-row minimum grid: a row never holds fewer than 3 cards.
                                 int gap = XhS(2);
                                 int usable = Math.Max(1, Screen.PrimaryScreen.Bounds.Width - openForm.Left - XhS(10));
-                                int cols = Math.Max(3, usable / Math.Max(1, openForm.Width + gap));
+                                //3 card ek row mein hote the, ab 4 card ek row mein kar diya hun chahe resolution kitna bhi ho
+                                //int cols = Math.Max(3, usable / Math.Max(1, openForm.Width + gap));
+                                int cols = Math.Max(4, usable / Math.Max(1, openForm.Width + gap));
                                 int slot = Math.Max(1, num);
                                 int row = slot / cols;
                                 int col = slot % cols;
