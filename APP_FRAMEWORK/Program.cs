@@ -2285,47 +2285,154 @@ public static class Program
 		return num;
 	}
 
-	private static void Exception_(object sender, ThreadExceptionEventArgs e)
-	{
-		try
-		{
-			string text = "Unhandled Thread Exception";
-			string text2 = text;
-			Exception exception = e.Exception;
-			if (exception != null)
-			{
-				string format = "Error: {0}\r\nRuntime Terminating: {1}\r\nStack: {2}\r\nSource: {3}\r\n####################################\r\n";
-				text2 = string.Format(format, exception.Message, exception.StackTrace.Trim(), exception.Source);
-			}
-			if (exception.TargetSite != null)
-			{
-				string text3 = text2;
-				string text4 = "\r\nTarget Site: ";
-				text2 = text3 + text4 + exception.TargetSite.Name;
-			}
-			if (exception.InnerException != null)
-			{
-				string[] array = new string[7] { text2, null, null, null, null, null, null };
-				string text5 = "\r\nInner Ex:";
-				array[1] = text5;
-				array[2] = exception.InnerException.Message;
-				string text6 = "\r\nInner Stack: ";
-				array[3] = text6;
-				array[4] = exception.InnerException.StackTrace;
-				string text7 = "\r\nInner Source: ";
-				array[5] = text7;
-				array[6] = exception.InnerException.Source;
-				text2 = string.Concat(array);
-			}
-			string text8 = "Application_ThreadException";
-			Class28.smethod_26(text8, text2);
-		}
-		catch
-		{
-		}
-	}
+    //private static void Exception_(object sender, ThreadExceptionEventArgs e)
+    //{
+    //	try
+    //	{
+    //		string text = "Unhandled Thread Exception";
+    //		string text2 = text;
+    //		Exception exception = e.Exception;
+    //		if (exception != null)
+    //		{
+    //			string format = "Error: {0}\r\nRuntime Terminating: {1}\r\nStack: {2}\r\nSource: {3}\r\n####################################\r\n";
+    //			text2 = string.Format(format, exception.Message, exception.StackTrace.Trim(), exception.Source);
+    //		}
+    //		if (exception.TargetSite != null)
+    //		{
+    //			string text3 = text2;
+    //			string text4 = "\r\nTarget Site: ";
+    //			text2 = text3 + text4 + exception.TargetSite.Name;
+    //		}
+    //		if (exception.InnerException != null)
+    //		{
+    //			string[] array = new string[7] { text2, null, null, null, null, null, null };
+    //			string text5 = "\r\nInner Ex:";
+    //			array[1] = text5;
+    //			array[2] = exception.InnerException.Message;
+    //			string text6 = "\r\nInner Stack: ";
+    //			array[3] = text6;
+    //			array[4] = exception.InnerException.StackTrace;
+    //			string text7 = "\r\nInner Source: ";
+    //			array[5] = text7;
+    //			array[6] = exception.InnerException.Source;
+    //			text2 = string.Concat(array);
+    //		}
+    //		string text8 = "Application_ThreadException";
+    //		Class28.smethod_26(text8, text2);
+    //	}
+    //	catch
+    //	{
+    //	}
+    //}
 
-	private static void smethod_10(object sender, UnhandledExceptionEventArgs e)
+    private static void Exception_(object sender, ThreadExceptionEventArgs e)
+    {
+        try
+        {
+            string text = "Unhandled Thread Exception";
+            string text2 = text;
+            Exception exception = e.Exception;
+            if (exception != null)
+            {
+                string format = "Error: {0}\r\nRuntime Terminating: {1}\r\nStack: {2}\r\nSource: {3}\r\n####################################\r\n";
+                text2 = string.Format(format, exception.Message, exception.StackTrace.Trim(), exception.Source);
+            }
+            if (exception.TargetSite != null)
+            {
+                string text3 = text2;
+                string text4 = "\r\nTarget Site: ";
+                text2 = text3 + text4 + exception.TargetSite.Name;
+            }
+            if (exception.InnerException != null)
+            {
+                string[] array = new string[7] { text2, null, null, null, null, null, null };
+                string text5 = "\r\nInner Ex:";
+                array[1] = text5;
+                array[2] = exception.InnerException.Message;
+                string text6 = "\r\nInner Stack: ";
+                array[3] = text6;
+                array[4] = exception.InnerException.StackTrace;
+                string text7 = "\r\nInner Source: ";
+                array[5] = text7;
+                array[6] = exception.InnerException.Source;
+                text2 = string.Concat(array);
+            }
+            string text8 = "Application_ThreadException";
+            Class28.smethod_26(text8, text2);
+        }
+        catch
+        {
+        }
+        try
+        {
+            ExWarn("QR Time Over",
+                   "QR bahut der tak khula raha, isliye payment window band ho gayi.\n\n"
+                 + "Koi baat nahi — Continue dabaiye, naya QR turant aa jayega.");
+        }
+        catch { }
+    }
+
+    private static void ExWarn(string title, string msg)
+    {
+        try
+        {
+            Form f = new Form();
+            f.FormBorderStyle = FormBorderStyle.None;
+            f.StartPosition = FormStartPosition.CenterScreen;
+            f.TopMost = true;
+            f.ShowInTaskbar = false;
+            f.BackColor = Color.White;
+            f.ClientSize = new Size(430, 190);
+            f.AutoScaleMode = AutoScaleMode.None;
+
+            Panel head = new Panel();
+            head.BackColor = Color.FromArgb(15, 23, 42);
+            head.SetBounds(0, 0, 430, 56);
+            f.Controls.Add(head);
+
+            Label lt = new Label();
+            lt.Text = title;
+            lt.ForeColor = Color.White;
+            lt.Font = new Font("Segoe UI", 14f, FontStyle.Bold);
+            lt.SetBounds(18, 14, 380, 30);
+            head.Controls.Add(lt);
+
+            Panel strip = new Panel();
+            strip.BackColor = Color.FromArgb(249, 115, 22);
+            strip.SetBounds(0, 56, 430, 3);
+            f.Controls.Add(strip);
+
+            Label lm = new Label();
+            lm.Text = msg;
+            lm.ForeColor = Color.FromArgb(51, 65, 85);
+            lm.Font = new Font("Segoe UI", 10.5f);
+            lm.SetBounds(20, 74, 390, 60);
+            f.Controls.Add(lm);
+
+            Button ok = new Button();
+            ok.Text = "Continue";
+            ok.FlatStyle = FlatStyle.Flat;
+            ok.FlatAppearance.BorderSize = 0;
+            ok.BackColor = Color.FromArgb(249, 115, 22);
+            ok.ForeColor = Color.White;
+            ok.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+            ok.Cursor = Cursors.Hand;
+            ok.SetBounds(300, 138, 110, 36);
+            ok.Click += delegate { f.Close(); };
+            f.Controls.Add(ok);
+            f.AcceptButton = ok;
+
+            System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+            t.Interval = 8000;
+            t.Tick += delegate { t.Stop(); f.Close(); };
+            t.Start();
+            f.FormClosed += delegate { t.Dispose(); };
+            f.ShowDialog();
+        }
+        catch { }
+    }
+
+    private static void smethod_10(object sender, UnhandledExceptionEventArgs e)
 	{
 		try
 		{

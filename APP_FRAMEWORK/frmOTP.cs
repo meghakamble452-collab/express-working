@@ -64,6 +64,7 @@ internal class frmOTP : Form
 		bool_1 = true;
 		string_1 = "";
 		InitializeComponent();
+		ExStyleOtp();
 		B0AAA.MouseDown += StatClass.Header_MouseDown;
 		B0AAA.MouseMove += StatClass.Header_MouseMove;
 		B0AAA.MouseUp += StatClass.Header_MouseUp;
@@ -197,6 +198,255 @@ internal class frmOTP : Form
 	{
 		base.DialogResult = DialogResult.Cancel;
 		Close();
+	}
+
+	// ===================== design only (Express theme) — no logic below =====================
+
+	private float exS = 1f;
+	private bool exCloseHot, exCloseDown;
+	private Button exHotBtn, exDownBtn;
+
+	protected override CreateParams CreateParams
+	{
+		get
+		{
+			CreateParams cp = base.CreateParams;
+			cp.ClassStyle |= 0x20000; // CS_DROPSHADOW
+			return cp;
+		}
+	}
+
+	private int ExS(float v)
+	{
+		return (int)Math.Round(v * exS);
+	}
+
+	private void ExStyleOtp()
+	{
+		using (Graphics dg = CreateGraphics()) exS = dg.DpiX / 96f;
+		if (exS < 1f) exS = 1f;
+
+		DoubleBuffered = true;
+		BackColor = Color.White;
+		ClientSize = new Size(ExS(300), ExS(174));
+
+		// ---- header ----
+		B0AAA.Height = ExS(38);
+		B0AAA.BackColor = Color.FromArgb(15, 23, 42);
+		typeof(Panel).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(B0AAA, true, null);
+		B0AAA.Paint += ExHeaderPaint;
+		label3.BackColor = Color.Transparent;
+		label3.ForeColor = Color.White;
+		label3.Font = new Font("Segoe UI Semibold", 11f);
+		label3.Location = new Point(ExS(22), (B0AAA.Height - ExS(3) - label3.PreferredHeight) / 2);
+
+		C0AA0.BackColor = Color.Transparent;
+		C0AA0.Image = null;
+		C0AA0.ImageActive = null;
+		C0AA0.Zoom = 0;
+		C0AA0.Bounds = new Rectangle(ClientSize.Width - ExS(8 + 30), (B0AAA.Height - ExS(3) - ExS(24)) / 2, ExS(30), ExS(24));
+		C0AA0.Paint += ExClosePaint;
+		C0AA0.MouseEnter += delegate { exCloseHot = true; C0AA0.Invalidate(); };
+		C0AA0.MouseLeave += delegate { exCloseHot = false; exCloseDown = false; C0AA0.Invalidate(); };
+		C0AA0.MouseDown += delegate { exCloseDown = true; C0AA0.Invalidate(); };
+		C0AA0.MouseUp += delegate { exCloseDown = false; C0AA0.Invalidate(); };
+
+		// ---- labels ----
+		Color lblC = Color.FromArgb(51, 65, 85);
+		foreach (Label l in new[] { lblTime, label2, lblOTP })
+		{
+			l.Font = new Font("Segoe UI Semibold", 9.5f);
+			l.ForeColor = lblC;
+			l.BackColor = Color.Transparent;
+		}
+		label1.Font = new Font("Segoe UI", 8f);
+		label1.ForeColor = Color.FromArgb(148, 163, 184);
+		label1.BackColor = Color.Transparent;
+		lblDot.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
+		lblDot.ForeColor = Color.FromArgb(100, 116, 139);
+		lblDot.BackColor = Color.Transparent;
+
+		// ---- inputs ----
+		foreach (ComboBox c in new[] { cboSeconds, cboPartSeconds })
+		{
+			c.FlatStyle = FlatStyle.Flat;
+			c.BackColor = Color.White;
+			c.ForeColor = Color.FromArgb(15, 23, 42);
+			c.Font = new Font("Segoe UI", 9.75f);
+			c.Cursor = Cursors.Hand;
+		}
+		foreach (TextBox t in new[] { txtOTP, CAAA0 })
+		{
+			t.BorderStyle = BorderStyle.None;
+			t.BackColor = Color.White;
+			t.ForeColor = Color.FromArgb(15, 23, 42);
+			t.Font = new Font("Segoe UI Semibold", 10f);
+			t.Enter += delegate { Invalidate(); };
+			t.Leave += delegate { Invalidate(); };
+		}
+
+		// ---- layout (rows of 28px boxes) ----
+		int fx = ExS(118), bh = ExS(28);
+		int r1 = ExS(50), r2 = ExS(86), r3 = ExS(120);
+
+		lblTime.Location = new Point(ExS(14), r1 - ExS(3));
+		label1.Location = new Point(ExS(15), r1 + ExS(14));
+		cboSeconds.Bounds = new Rectangle(fx, r1 + (bh - cboSeconds.Height) / 2, ExS(42), cboSeconds.Height);
+		lblDot.Location = new Point(cboSeconds.Right + ExS(1), r1 - ExS(2));
+		cboPartSeconds.Bounds = new Rectangle(cboSeconds.Right + ExS(14), cboSeconds.Top, ExS(42), cboPartSeconds.Height);
+
+		label2.Location = new Point(ExS(14), r2 + (bh - label2.PreferredHeight) / 2);
+		txtOTP.Bounds = new Rectangle(fx, r2 + (bh - txtOTP.Height) / 2, ExS(92), txtOTP.Height);
+
+		lblOTP.Location = new Point(ExS(14), r3 + (bh - lblOTP.PreferredHeight) / 2);
+		CAAA0.Bounds = new Rectangle(fx, r3 + (bh - CAAA0.Height) / 2, ExS(92), CAAA0.Height);
+
+		int bx = ExS(228), bw = ExS(60);
+		btnOk.Bounds = new Rectangle(bx, r1, bw, bh);
+		btnOkk.Bounds = new Rectangle(bx, r2, bw, bh);
+		btnOkkk.Bounds = new Rectangle(bx, r3, bw, bh);
+		foreach (Button b in new[] { btnOk, btnOkk, btnOkkk })
+		{
+			b.FlatStyle = FlatStyle.Flat;
+			b.FlatAppearance.BorderSize = 0;
+			b.FlatAppearance.MouseOverBackColor = Color.White;
+			b.FlatAppearance.MouseDownBackColor = Color.White;
+			b.BackColor = Color.White;
+			b.Font = new Font("Segoe UI Semibold", 9f);
+			b.Cursor = Cursors.Hand;
+			b.Paint += ExBtnPaint;
+			Button bb = b;
+			b.MouseEnter += delegate { exHotBtn = bb; bb.Invalidate(); };
+			b.MouseLeave += delegate { if (exHotBtn == bb) exHotBtn = null; if (exDownBtn == bb) exDownBtn = null; bb.Invalidate(); };
+			b.MouseDown += delegate { exDownBtn = bb; bb.Invalidate(); };
+			b.MouseUp += delegate { exDownBtn = null; bb.Invalidate(); };
+		}
+
+		lblPTMsg.AutoSize = false;
+		lblPTMsg.BackColor = Color.FromArgb(255, 247, 237);
+		lblPTMsg.ForeColor = Color.FromArgb(194, 65, 12);
+		lblPTMsg.Font = new Font("Segoe UI Semibold", 8.5f);
+		lblPTMsg.TextAlign = ContentAlignment.MiddleCenter;
+		lblPTMsg.Bounds = new Rectangle(1, ClientSize.Height - ExS(24), ClientSize.Width - 2, ExS(23));
+
+		Paint += ExFormPaint;
+	}
+
+	private static System.Drawing.Drawing2D.GraphicsPath ExRound(RectangleF r, float rad)
+	{
+		System.Drawing.Drawing2D.GraphicsPath p = new System.Drawing.Drawing2D.GraphicsPath();
+		float d = Math.Min(rad * 2f, Math.Min(r.Width, r.Height));
+		p.AddArc(r.X, r.Y, d, d, 180f, 90f);
+		p.AddArc(r.Right - d, r.Y, d, d, 270f, 90f);
+		p.AddArc(r.Right - d, r.Bottom - d, d, d, 0f, 90f);
+		p.AddArc(r.X, r.Bottom - d, d, d, 90f, 90f);
+		p.CloseFigure();
+		return p;
+	}
+
+	private void ExHeaderPaint(object sender, PaintEventArgs e)
+	{
+		Graphics g = e.Graphics;
+		Rectangle r = B0AAA.ClientRectangle;
+		if (r.Width <= 0 || r.Height <= 0) return;
+		int strip = ExS(3);
+		Rectangle body = new Rectangle(0, 0, r.Width, r.Height - strip);
+		using (var hb = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, r.Width + 1, r.Height), Color.FromArgb(15, 23, 42), Color.FromArgb(30, 41, 82), 0f))
+			g.FillRectangle(hb, body);
+		using (var sb = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, r.Width + 1, strip + 1), Color.FromArgb(249, 115, 22), Color.FromArgb(245, 158, 11), 0f))
+			g.FillRectangle(sb, 0, r.Height - strip, r.Width, strip);
+		g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+		using (var deco = new SolidBrush(Color.FromArgb(12, 255, 255, 255)))
+			g.FillEllipse(deco, r.Width - ExS(110), -ExS(40), ExS(120), ExS(120));
+		// saffron accent pill before the title
+		using (var ab = new SolidBrush(Color.FromArgb(249, 115, 22)))
+		using (var ap = ExRound(new RectangleF(ExS(11), (body.Height - ExS(16)) / 2f, ExS(4), ExS(16)), ExS(2)))
+			g.FillPath(ab, ap);
+	}
+
+	private void ExClosePaint(object sender, PaintEventArgs e)
+	{
+		Graphics g = e.Graphics;
+		g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+		RectangleF r = new RectangleF(0.5f, 0.5f, C0AA0.Width - 1.5f, C0AA0.Height - 1.5f);
+		if (exCloseDown) r.Offset(0, 1);
+		Color fill = exCloseDown ? Color.FromArgb(185, 28, 28) : exCloseHot ? Color.FromArgb(239, 68, 68) : Color.FromArgb(28, 255, 255, 255);
+		using (var p = ExRound(r, ExS(6)))
+		{
+			using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+			if (!exCloseHot)
+				using (var bp = new Pen(Color.FromArgb(50, 255, 255, 255), 1f)) g.DrawPath(bp, p);
+		}
+		float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, k = ExS(4.5f);
+		using (var xp = new Pen(Color.White, Math.Max(1.6f, 1.8f * exS)))
+		{
+			xp.StartCap = xp.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+			g.DrawLine(xp, cx - k, cy - k, cx + k, cy + k);
+			g.DrawLine(xp, cx + k, cy - k, cx - k, cy + k);
+		}
+	}
+
+	private void ExBtnPaint(object sender, PaintEventArgs e)
+	{
+		Button b = (Button)sender;
+		Graphics g = e.Graphics;
+		g.Clear(Color.White);
+		g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+		bool hot = exHotBtn == b, down = exDownBtn == b;
+		RectangleF r = new RectangleF(1f, 1f, b.Width - 2.5f, b.Height - 3f);
+		if (down) r.Offset(0, 1);
+		Color text;
+		using (var p = ExRound(r, ExS(7)))
+		{
+			if (b == btnOk)
+			{
+				Color c1 = down ? Color.FromArgb(234, 88, 12) : hot ? Color.FromArgb(251, 146, 60) : Color.FromArgb(249, 115, 22);
+				Color c2 = down ? Color.FromArgb(194, 65, 12) : hot ? Color.FromArgb(249, 115, 22) : Color.FromArgb(234, 88, 12);
+				using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), c1, c2, 90f))
+					g.FillPath(lb, p);
+				text = Color.White;
+			}
+			else
+			{
+				using (var fb = new SolidBrush(down ? Color.FromArgb(224, 231, 255) : hot ? Color.FromArgb(238, 242, 255) : Color.FromArgb(248, 250, 252)))
+					g.FillPath(fb, p);
+				using (var bp = new Pen(hot ? Color.FromArgb(30, 64, 175) : Color.FromArgb(148, 163, 184), 1f))
+					g.DrawPath(bp, p);
+				text = Color.FromArgb(30, 41, 82);
+			}
+		}
+		TextRenderer.DrawText(g, b.Text, b.Font, Rectangle.Round(r), text,
+			TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+	}
+
+	private void ExFormPaint(object sender, PaintEventArgs e)
+	{
+		Graphics g = e.Graphics;
+		g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+		int pad = ExS(7), bh = ExS(28);
+		foreach (TextBox t in new[] { txtOTP, CAAA0 })
+		{
+			if (!t.Visible) continue;
+			RectangleF box = new RectangleF(t.Left - pad + 0.5f, t.Top + t.Height / 2f - bh / 2f + 0.5f, t.Width + pad * 2 - 1, bh - 1);
+			using (var p = ExRound(box, ExS(6)))
+			{
+				using (var fb = new SolidBrush(Color.White)) g.FillPath(fb, p);
+				bool focus = t.Focused;
+				using (var bp = new Pen(focus ? Color.FromArgb(249, 115, 22) : Color.FromArgb(203, 213, 225), focus ? 1.6f : 1f))
+					g.DrawPath(bp, p);
+			}
+		}
+		foreach (ComboBox c in new[] { cboSeconds, cboPartSeconds })
+		{
+			if (!c.Visible) continue;
+			RectangleF box = new RectangleF(c.Left - 2.5f, c.Top - 2.5f, c.Width + 4f, c.Height + 4f);
+			using (var p = ExRound(box, ExS(5)))
+			using (var bp = new Pen(Color.FromArgb(203, 213, 225), 1f))
+				g.DrawPath(bp, p);
+		}
+		g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+		using (var ob = new Pen(Color.FromArgb(203, 213, 225), 1f))
+			g.DrawRectangle(ob, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
 	}
 
 	protected override void Dispose(bool disposing)
