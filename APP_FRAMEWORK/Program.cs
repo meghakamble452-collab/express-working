@@ -2365,71 +2365,325 @@ public static class Program
         }
         try
         {
-            ExWarn("QR Time Over",
-                   "QR bahut der tak khula raha, isliye payment window band ho gayi.\n\n"
-                 + "Koi baat nahi — Continue dabaiye, naya QR turant aa jayega.");
+            bool qrOpen = false;
+            foreach (Form of in Application.OpenForms)
+            {
+                if (of.GetType().Name.ToLower().Contains("qr")) { qrOpen = true; break; }
+            }
+            if (qrOpen)
+                ExWarn("QR Time Over",
+                       "QR bahut der tak khula raha, isliye payment window band ho gayi.\n"
+                     + "Naya QR lein ya band karein — booking chalti rahegi.",
+                       "NEW QR", true);
+            else
+                ExWarn("Please Wait",
+                       "Ek chhoti si gadbad hui. Aap kaam continue kar sakte hain.",
+                       "OK", false);
         }
         catch { }
     }
 
-    private static void ExWarn(string title, string msg)
+    private static void ExWarn(string title, string msg, string primaryText, bool qrMode)
     {
         try
         {
-            Form f = new Form();
+            Form f = new ExWnForm();
             f.FormBorderStyle = FormBorderStyle.None;
             f.StartPosition = FormStartPosition.CenterScreen;
             f.TopMost = true;
             f.ShowInTaskbar = false;
             f.BackColor = Color.White;
-            f.ClientSize = new Size(430, 190);
             f.AutoScaleMode = AutoScaleMode.None;
 
-            Panel head = new Panel();
-            head.BackColor = Color.FromArgb(15, 23, 42);
-            head.SetBounds(0, 0, 430, 56);
-            f.Controls.Add(head);
+            // ---- design: painted in a 460 x 236 DIP canvas, scaled for DPI ----
+            const float WW = 460f, WH = 236f;
+            float s;
+            using (Graphics dg = f.CreateGraphics()) s = dg.DpiX / 96f;
+            if (s < 1f) s = 1f;
+            f.ClientSize = new Size((int)Math.Round(WW * s), (int)Math.Round(WH * s));
 
-            Label lt = new Label();
-            lt.Text = title;
-            lt.ForeColor = Color.White;
-            lt.Font = new Font("Segoe UI", 14f, FontStyle.Bold);
-            lt.SetBounds(18, 14, 380, 30);
-            head.Controls.Add(lt);
+            Font wTitle = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Pixel);
+            Font wSub = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel);
+            Font wMsg = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel);
+            Font wSmall = new Font("Segoe UI Semibold", 11.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+            Font wBtn = new Font("Segoe UI", 13.5f, FontStyle.Bold, GraphicsUnit.Pixel);
+            Font wBtn2 = new Font("Segoe UI Semibold", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel);
+            Stopwatch wsw = Stopwatch.StartNew();           // animation + countdown display only
+            Button[] wHot = new Button[1], wDown = new Button[1];
 
-            Panel strip = new Panel();
-            strip.BackColor = Color.FromArgb(249, 115, 22);
-            strip.SetBounds(0, 56, 430, 3);
-            f.Controls.Add(strip);
+            // cross ki jagah primary button
+            Button prim = new Button();
+            prim.Text = primaryText;
+            ExWnStyleButton(prim, s, true, qrMode, wBtn, wHot, wDown);
+            prim.SetBounds((int)Math.Round((WW - 24 - 150) * s), (int)Math.Round(178 * s), (int)Math.Round(150 * s), (int)Math.Round(42 * s));
+            prim.Click += delegate
+            {
+                if (qrMode)
+                {
+                    try
+                    {
+                        foreach (Form of in Application.OpenForms)
+                        {
+                            if (of.GetType().Name.ToLower().Contains("qr"))
+                            {
+                                if (!of.Visible) { of.Show(); }
+                                of.BringToFront();
+                                of.Activate();
+                                break;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+                f.Close();
+            };
+            f.Controls.Add(prim);
+            f.AcceptButton = prim;
 
-            Label lm = new Label();
-            lm.Text = msg;
-            lm.ForeColor = Color.FromArgb(51, 65, 85);
-            lm.Font = new Font("Segoe UI", 10.5f);
-            lm.SetBounds(20, 74, 390, 60);
-            f.Controls.Add(lm);
-
-            Button ok = new Button();
-            ok.Text = "Continue";
-            ok.FlatStyle = FlatStyle.Flat;
-            ok.FlatAppearance.BorderSize = 0;
-            ok.BackColor = Color.FromArgb(249, 115, 22);
-            ok.ForeColor = Color.White;
-            ok.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
-            ok.Cursor = Cursors.Hand;
-            ok.SetBounds(300, 138, 110, 36);
-            ok.Click += delegate { f.Close(); };
-            f.Controls.Add(ok);
-            f.AcceptButton = ok;
+            Button close = new Button();
+            close.Text = "Close";
+            ExWnStyleButton(close, s, false, qrMode, wBtn2, wHot, wDown);
+            close.SetBounds((int)Math.Round((WW - 24 - 150 - 10 - 104) * s), (int)Math.Round(178 * s), (int)Math.Round(104 * s), (int)Math.Round(42 * s));
+            close.Click += delegate { f.Close(); };
+            f.Controls.Add(close);
 
             System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
-            t.Interval = 8000;
+            t.Interval = 10000;
             t.Tick += delegate { t.Stop(); f.Close(); };
             t.Start();
             f.FormClosed += delegate { t.Dispose(); };
+
+            // animation only: fade-in, pulsing badge, auto-close bar + seconds
+            f.Opacity = 0;
+            System.Windows.Forms.Timer wa = new System.Windows.Forms.Timer();
+            wa.Interval = 33;
+            wa.Tick += delegate
+            {
+                if (f.Opacity < 1) f.Opacity = 1 - Math.Pow(1 - Math.Min(1.0, wsw.Elapsed.TotalSeconds / 0.22), 3);
+                f.Invalidate();
+            };
+            wa.Start();
+            f.FormClosed += delegate
+            {
+                wa.Stop(); wa.Dispose();
+                wTitle.Dispose(); wSub.Dispose(); wMsg.Dispose(); wSmall.Dispose(); wBtn.Dispose(); wBtn2.Dispose();
+            };
+            f.Paint += delegate (object ps, PaintEventArgs pe)
+            {
+                ExWnPaint(pe.Graphics, s, WW, WH, (float)wsw.Elapsed.TotalSeconds, title, msg, qrMode, wTitle, wSub, wMsg, wSmall);
+            };
             f.ShowDialog();
         }
         catch { }
+    }
+
+    // ===================== ExWarn popup: design-only helpers =====================
+
+    private sealed class ExWnForm : Form
+    {
+        public ExWnForm()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ClassStyle |= 0x20000; // CS_DROPSHADOW
+                return cp;
+            }
+        }
+    }
+
+    private static System.Drawing.Drawing2D.GraphicsPath ExWnRound(RectangleF r, float rad)
+    {
+        var p = new System.Drawing.Drawing2D.GraphicsPath();
+        float d = Math.Min(rad * 2, Math.Min(r.Width, r.Height));
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    private static void ExWnStyleButton(Button b, float s, bool primary, bool qrMode, Font font, Button[] hot, Button[] down)
+    {
+        b.FlatStyle = FlatStyle.Flat;
+        b.FlatAppearance.BorderSize = 0;
+        b.FlatAppearance.MouseOverBackColor = Color.White;
+        b.FlatAppearance.MouseDownBackColor = Color.White;
+        b.BackColor = Color.White;
+        b.ForeColor = primary ? Color.White : Color.FromArgb(51, 65, 85);
+        b.Cursor = Cursors.Hand;
+        b.MouseEnter += delegate { hot[0] = b; b.Invalidate(); };
+        b.MouseLeave += delegate { if (hot[0] == b) hot[0] = null; if (down[0] == b) down[0] = null; b.Invalidate(); };
+        b.MouseDown += delegate { down[0] = b; b.Invalidate(); };
+        b.MouseUp += delegate { down[0] = null; b.Invalidate(); };
+        b.Paint += delegate (object sender, PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Color.White);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            g.ScaleTransform(s, s);
+            float w = b.Width / s, h = b.Height / s;
+            bool isHot = hot[0] == b, isDown = down[0] == b;
+            RectangleF r = new RectangleF(1.5f, 1f + (isDown ? 1.5f : 0f), w - 3f, h - 5f);
+            Color tc;
+            if (primary)
+            {
+                if (!isDown)
+                    using (var sp = ExWnRound(new RectangleF(r.X, r.Y + 3, r.Width, r.Height), 10))
+                    using (var sb = new SolidBrush(Color.FromArgb(isHot ? 70 : 45, 234, 88, 12)))
+                        g.FillPath(sb, sp);
+                Color c1 = isDown ? Color.FromArgb(234, 88, 12) : isHot ? Color.FromArgb(251, 146, 60) : Color.FromArgb(249, 115, 22);
+                Color c2 = isDown ? Color.FromArgb(194, 65, 12) : isHot ? Color.FromArgb(249, 115, 22) : Color.FromArgb(234, 88, 12);
+                using (var p = ExWnRound(r, 10))
+                using (var lb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), c1, c2, 90f))
+                    g.FillPath(lb, p);
+                using (var hp = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
+                    g.DrawLine(hp, r.X + 10, r.Y + 1.2f, r.Right - 10, r.Y + 1.2f);
+                tc = Color.White;
+            }
+            else
+            {
+                using (var p = ExWnRound(r, 10))
+                {
+                    using (var fb = new SolidBrush(isDown ? Color.FromArgb(226, 232, 240) : isHot ? Color.FromArgb(241, 245, 249) : Color.White))
+                        g.FillPath(fb, p);
+                    using (var bp = new Pen(isHot ? Color.FromArgb(148, 163, 184) : Color.FromArgb(203, 213, 225), 1.2f))
+                        g.DrawPath(bp, p);
+                }
+                tc = Color.FromArgb(51, 65, 85);
+            }
+
+            // icon + label centred together
+            SizeF ts = g.MeasureString(b.Text, font);
+            const float icon = 15f, gap = 7f;
+            float x0 = r.X + (r.Width - (icon + gap + ts.Width)) / 2f, cy = r.Y + r.Height / 2f;
+            using (var ip = new Pen(tc, 1.9f))
+            {
+                ip.StartCap = ip.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+                ip.LineJoin = System.Drawing.Drawing2D.LineJoin.Round;
+                if (primary && qrMode)
+                {
+                    // small QR glyph
+                    using (var ib = new SolidBrush(tc))
+                    {
+                        foreach (PointF q in new[] { new PointF(x0, cy - 7.5f), new PointF(x0 + 9, cy - 7.5f), new PointF(x0, cy + 1.5f) })
+                        {
+                            g.DrawRectangle(ip, q.X + 0.5f, q.Y + 0.5f, 5f, 5f);
+                        }
+                        g.FillRectangle(ib, x0 + 9.5f, cy + 2f, 2.5f, 2.5f);
+                        g.FillRectangle(ib, x0 + 12.5f, cy + 5f, 2.5f, 2.5f);
+                    }
+                }
+                else if (primary)
+                {
+                    g.DrawLines(ip, new[] { new PointF(x0 + 1, cy), new PointF(x0 + 5.5f, cy + 4.5f), new PointF(x0 + 14, cy - 4.5f) });
+                }
+                else
+                {
+                    float k = 4.5f, cx = x0 + 7.5f;
+                    g.DrawLine(ip, cx - k, cy - k, cx + k, cy + k);
+                    g.DrawLine(ip, cx + k, cy - k, cx - k, cy + k);
+                }
+            }
+            using (var tb = new SolidBrush(tc))
+                g.DrawString(b.Text, font, tb, x0 + icon + gap, cy - ts.Height / 2f);
+        };
+    }
+
+    private static void ExWnPaint(Graphics g, float s, float W, float H, float tt, string title, string msg, bool qrMode,
+                                  Font fTitle, Font fSub, Font fMsg, Font fSmall)
+    {
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.ScaleTransform(s, s);
+        g.Clear(Color.White);
+
+        Color accent = qrMode ? Color.FromArgb(249, 115, 22) : Color.FromArgb(59, 130, 246);
+        Color accentLight = qrMode ? Color.FromArgb(251, 191, 36) : Color.FromArgb(147, 197, 253);
+
+        // ---------- header ----------
+        RectangleF hdr = new RectangleF(0, 0, W, 66);
+        using (var hb = new System.Drawing.Drawing2D.LinearGradientBrush(hdr, Color.FromArgb(15, 23, 42), Color.FromArgb(30, 41, 82), 0f))
+            g.FillRectangle(hb, hdr);
+        using (var deco = new SolidBrush(Color.FromArgb(10, 255, 255, 255)))
+        {
+            g.FillEllipse(deco, W - 110, -55, 150, 150);
+            g.FillEllipse(deco, W - 190, 26, 90, 90);
+        }
+
+        // badge with pulse ring
+        float cx = 40, cy = 33;
+        float p = (tt % 1.6f) / 1.6f;
+        using (var rp = new Pen(Color.FromArgb((int)(150 * (1 - p)), accentLight), 2f))
+            g.DrawEllipse(rp, cx - (19 + 12 * p), cy - (19 + 12 * p), (19 + 12 * p) * 2, (19 + 12 * p) * 2);
+        RectangleF bdg = new RectangleF(cx - 19, cy - 19, 38, 38);
+        using (var bb = new System.Drawing.Drawing2D.LinearGradientBrush(bdg,
+                   qrMode ? Color.FromArgb(251, 146, 60) : Color.FromArgb(96, 165, 250),
+                   qrMode ? Color.FromArgb(234, 88, 12) : Color.FromArgb(37, 99, 235), 90f))
+            g.FillEllipse(bb, bdg);
+        using (var wp = new Pen(Color.White, 2f))
+        {
+            wp.StartCap = wp.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+            if (qrMode)
+            {
+                // clock (time over)
+                g.DrawEllipse(wp, cx - 9, cy - 9, 18, 18);
+                g.DrawLine(wp, cx, cy, cx, cy - 5.5f);
+                g.DrawLine(wp, cx, cy, cx + 4.5f, cy + 2.5f);
+            }
+            else
+            {
+                // info "i"
+                using (var wb = new SolidBrush(Color.White)) g.FillEllipse(wb, cx - 1.6f, cy - 9, 3.2f, 3.2f);
+                g.DrawLine(wp, cx, cy - 2, cx, cy + 8);
+            }
+        }
+
+        using (var tb = new SolidBrush(Color.White))
+            g.DrawString(title, fTitle, tb, 70, 12);
+        using (var sb2 = new SolidBrush(Color.FromArgb(148, 163, 184)))
+            g.DrawString(qrMode ? "Payment QR  •  Express" : "Notice  •  Express", fSub, sb2, 71, 37);
+
+        // accent strip that shrinks as the 10 s auto-close runs out
+        float left = Math.Max(0f, 1f - tt / 10f);
+        using (var track = new SolidBrush(Color.FromArgb(30, 41, 59)))
+            g.FillRectangle(track, 0, 66, W, 3.5f);
+        if (left > 0)
+            using (var sb = new System.Drawing.Drawing2D.LinearGradientBrush(new RectangleF(0, 66, W + 1, 3.5f), accent, accentLight, 0f))
+                g.FillRectangle(sb, 0, 66, W * left, 3.5f);
+
+        // ---------- message ----------
+        RectangleF mr = new RectangleF(24, 86, W - 48, 76);
+        using (var mb = new SolidBrush(Color.FromArgb(51, 65, 85)))
+        using (var sf = new StringFormat())
+        {
+            sf.Trimming = StringTrimming.EllipsisWord;
+            g.DrawString(msg ?? "", fMsg, mb, mr, sf);
+        }
+
+        // ---------- footer: auto-close countdown ----------
+        int secs = Math.Max(0, (int)Math.Ceiling(10f - tt));
+        float fy = 178 + 21;
+        using (var cp = new Pen(Color.FromArgb(148, 163, 184), 1.5f))
+        {
+            g.DrawEllipse(cp, 24, fy - 7, 14, 14);
+            g.DrawLine(cp, 31, fy, 31, fy - 4);
+            g.DrawLine(cp, 31, fy, 34, fy + 2);
+        }
+        using (var fb = new SolidBrush(Color.FromArgb(100, 116, 139)))
+            g.DrawString("Closes in " + secs + "s", fSmall, fb, 43, fy - 8.5f);
+
+        // outer border
+        using (var ob = new Pen(Color.FromArgb(203, 213, 225), 1f))
+            g.DrawRectangle(ob, 0.5f, 0.5f, W - 1, H - 1);
     }
 
     private static void smethod_10(object sender, UnhandledExceptionEventArgs e)
