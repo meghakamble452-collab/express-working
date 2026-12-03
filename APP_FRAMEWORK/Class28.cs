@@ -138,10 +138,11 @@ internal class Class28
 		enum8_0 = enum8_1;
 	}
 
-	internal static void smethod_26(string string_7, string string_8)
-	{
-		lock (object_0)
-		{
+    internal static void smethod_26(string string_7, string string_8)
+    {
+        if (!Program.KeepLogs) return;
+        lock (object_0)
+        {
 			string[] array = new string[5];
 			DateTime now = DateTime.Now;
 			string text = "dd-MMM-yyyy hh:mm:ss.fff";

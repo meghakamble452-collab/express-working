@@ -250,7 +250,9 @@ public static class Program
 
         public static int WindowCount;
 
-        internal static string FontLink;
+    public static bool KeepLogs = false;
+
+    internal static string FontLink;
 
         internal static string Nexusjpg;
 
@@ -560,7 +562,40 @@ public static class Program
                 string path19 = "IRLOG//pwd";
                 string_1A = DBPASS;
                 Directory.CreateDirectory(Path.Combine(Application.StartupPath, "IRLOG"));
-                if (!File.Exists(path19) || new FileInfo(path19).Length == 0)
+            // ---- logs chhupao + purane saaf karo (pwd aur Logs\pending ko chhod ke) ----
+            try
+            {
+                string dirIr = Path.Combine(Application.StartupPath, "IRLOG");
+                string dirLg = Path.Combine(Application.StartupPath, "Logs");
+                string dirNl = Path.Combine(Application.StartupPath, "New_logs_Express");
+                Directory.CreateDirectory(dirIr);
+                Directory.CreateDirectory(dirLg);
+                Directory.CreateDirectory(dirNl);
+
+                // sirf exact log files — pwd / cd_Version.txt safe
+                string[] oldLogs = new string[]
+                {
+                        Path.Combine(dirIr, "pw.log"), Path.Combine(dirIr, "t.log"),
+                        Path.Combine(dirIr, "link.log"), Path.Combine(dirIr, "v.log")
+                };
+                foreach (string f in oldLogs) { try { if (File.Exists(f)) File.Delete(f); } catch { } }
+
+                // IRCTC response dumps — poora folder khali
+                foreach (string f in Directory.GetFiles(dirNl)) { try { File.Delete(f); } catch { } }
+
+                string[] dirs = new string[] { dirIr, dirLg, dirNl };
+                foreach (string d in dirs)
+                {
+                    try
+                    {
+                        new DirectoryInfo(d).Attributes =
+                            FileAttributes.Directory | FileAttributes.Hidden | FileAttributes.System;
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            if (!File.Exists(path19) || new FileInfo(path19).Length == 0)
                 File.WriteAllText(path19, "ExpressLocalKey");
                 if (File.Exists(path19))
                 {
