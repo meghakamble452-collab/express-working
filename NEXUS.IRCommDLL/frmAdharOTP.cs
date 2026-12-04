@@ -78,51 +78,31 @@ public class frmAdharOTP : Form
     }
 
 
-    // ===================== design only (Express theme) - no logic in this block =====================
-
-    private bool exCloseHot, exCloseDown;
-    private Button exHotBtn, exDownBtn;
-    private System.Windows.Forms.Timer exSpin;
-    private float exSpinAngle;
-
-    private static readonly Color ExNavy = Color.FromArgb(41, 37, 36);      // warm dark text (no blue)
-    private static readonly Color ExHeadL = Color.FromArgb(214, 96, 4);     // ticket card header colours
-    private static readonly Color ExHeadR = Color.FromArgb(248, 158, 44);
-    private static readonly Color ExNavy2 = Color.FromArgb(68, 64, 60);
-    private static readonly Color ExSaffron = Color.FromArgb(249, 115, 22);
-    private static readonly Color ExSaffronDark = Color.FromArgb(234, 88, 12);
-    private static readonly Color ExLine = Color.FromArgb(231, 222, 214);
-
-    private static readonly Rectangle ExOtpBox = new Rectangle(176, 50, 142, 40);
-
     private void ApplyByteNovaTheme()
     {
         SuspendLayout();
 
         ClientSize = new Size(330, 176);
-        BackColor = Color.White;
-        ForeColor = ExNavy;
+        BackColor = Color.FromArgb(3, 13, 29);
+        ForeColor = Color.White;
         FormBorderStyle = FormBorderStyle.None;
-        bunifuElipse_0.ElipseRadius = 10;
-        DoubleBuffered = true;
+        bunifuElipse_0.ElipseRadius = 9;
 
-        // ---- header ----
         PanelHelder.Dock = DockStyle.None;
-        PanelHelder.SetBounds(0, 0, 330, 40);
-        PanelHelder.BackColor = ExHeadL;
-        typeof(Panel).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(PanelHelder, true, null);
+        PanelHelder.SetBounds(4, 4, 322, 25);
+        PanelHelder.BackColor = Color.FromArgb(3, 20, 40);
         PanelHelder.Paint -= ByteNovaHeaderPaint;
         PanelHelder.Paint += ByteNovaHeaderPaint;
 
         tktname.Dock = DockStyle.None;
         tktname.AutoSize = false;
-        tktname.SetBounds(22, 0, 250, 37);
+        tktname.SetBounds(9, 2, 270, 21);
         tktname.ForeColor = Color.White;
         tktname.BackColor = Color.Transparent;
-        tktname.Font = new Font("Segoe UI Semibold", 10.5F);
+        tktname.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
         tktname.TextAlign = ContentAlignment.MiddleLeft;
 
-        btnClose.SetBounds(330 - 8 - 30, 6, 30, 25);
+        btnClose.SetBounds(293, 1, 26, 22);
         btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         btnClose.BackColor = Color.Transparent;
         btnClose.Image = null;
@@ -130,52 +110,32 @@ public class frmAdharOTP : Form
         btnClose.Zoom = 0;
         btnClose.Paint -= ByteNovaClosePaint;
         btnClose.Paint += ByteNovaClosePaint;
-        btnClose.MouseEnter += delegate { exCloseHot = true; btnClose.Invalidate(); };
-        btnClose.MouseLeave += delegate { exCloseHot = false; exCloseDown = false; btnClose.Invalidate(); };
-        btnClose.MouseDown += delegate { exCloseDown = true; btnClose.Invalidate(); };
-        btnClose.MouseUp += delegate { exCloseDown = false; btnClose.Invalidate(); };
         btnClose.BringToFront();
 
-        // ---- status (left) ----
         label1.AutoSize = false;
-        label1.SetBounds(36, 50, 136, 22);
+        label1.SetBounds(10, 42, 128, 28);
         label1.TextAlign = ContentAlignment.MiddleLeft;
-        label1.ForeColor = ExNavy2;
+        label1.ForeColor = Color.FromArgb(95, 230, 255);
         label1.BackColor = Color.Transparent;
-        label1.Font = new Font("Segoe UI Semibold", 10F);
+        label1.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
 
-        // ---- OTP box (right) ----
-        textotp.BorderStyle = BorderStyle.None;
-        textotp.BackColor = Color.White;
-        textotp.ForeColor = ExNavy;
-        textotp.Font = new Font("Segoe UI", 15F, FontStyle.Bold);
+        textotp.SetBounds(145, 42, 175, 28);
+        textotp.BackColor = Color.FromArgb(8, 34, 58);
+        textotp.ForeColor = Color.White;
+        textotp.BorderStyle = BorderStyle.FixedSingle;
+        textotp.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
         textotp.TextAlign = HorizontalAlignment.Center;
-        textotp.SetBounds(ExOtpBox.X + 8, ExOtpBox.Y + (ExOtpBox.Height - textotp.PreferredHeight) / 2, ExOtpBox.Width - 16, textotp.PreferredHeight);
-        textotp.Enter += delegate { Invalidate(); };
-        textotp.Leave += delegate { Invalidate(); };
 
-        // ---- buttons ----
-        Submit.SetBounds(176, 96, 142, 34);
-        StyleByteNovaButton(Submit, ExSaffron);
+        Submit.SetBounds(216, 80, 104, 31);
+        StyleByteNovaButton(Submit, Color.FromArgb(0, 126, 176));
         Submit.Text = "SUBMIT OTP";
 
-        btnResend.SetBounds(12, 136, 306, 32);
-        StyleByteNovaButton(btnResend, ExSaffron);
+        btnResend.SetBounds(10, 120, 310, 36);
+        StyleByteNovaButton(btnResend, Color.FromArgb(92, 52, 178));
+        btnResend.Font = new Font("Segoe UI Semibold", 9F, FontStyle.Bold);
 
         Paint -= ByteNovaFormPaint;
         Paint += ByteNovaFormPaint;
-
-        // small spinner next to the status text (animation only)
-        exSpin = new System.Windows.Forms.Timer();
-        exSpin.Interval = 50;
-        exSpin.Tick += delegate
-        {
-            if (IsDisposed) return;
-            exSpinAngle = (exSpinAngle + 24f) % 360f;
-            Invalidate(new Rectangle(10, 50, 24, 24));
-        };
-        exSpin.Start();
-        FormClosed += delegate { exSpin.Stop(); exSpin.Dispose(); };
 
         ResumeLayout(false);
         Invalidate();
@@ -184,199 +144,60 @@ public class frmAdharOTP : Form
     private void StyleByteNovaButton(Button b, Color back)
     {
         if (b == null) return;
-        b.BackColor = Color.White;
+        b.BackColor = back;
         b.ForeColor = Color.White;
         b.FlatStyle = FlatStyle.Flat;
-        b.FlatAppearance.BorderSize = 0;
-        b.FlatAppearance.MouseOverBackColor = Color.White;
-        b.FlatAppearance.MouseDownBackColor = Color.White;
-        b.Font = new Font("Segoe UI Semibold", 9.5F);
+        b.FlatAppearance.BorderSize = 1;
+        b.FlatAppearance.BorderColor = Color.FromArgb(198, 244, 50);
+        b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, .08F);
+        b.Font = new Font("Segoe UI Semibold", 8.5F, FontStyle.Bold);
         b.UseVisualStyleBackColor = false;
-        b.Cursor = Cursors.Hand;
-        b.Paint -= ExButtonPaint;
-        b.Paint += ExButtonPaint;
-        Button bb = b;
-        b.MouseEnter += delegate { exHotBtn = bb; bb.Invalidate(); };
-        b.MouseLeave += delegate { if (exHotBtn == bb) exHotBtn = null; if (exDownBtn == bb) exDownBtn = null; bb.Invalidate(); };
-        b.MouseDown += delegate { exDownBtn = bb; bb.Invalidate(); };
-        b.MouseUp += delegate { exDownBtn = null; bb.Invalidate(); };
-        b.EnabledChanged += delegate { bb.Invalidate(); };
     }
 
     private void ByteNovaHeaderPaint(object sender, PaintEventArgs e)
     {
         Rectangle r = PanelHelder.ClientRectangle;
         if (r.Width <= 0 || r.Height <= 0) return;
-        Graphics g = e.Graphics;
-        const int strip = 3;
-        // same orange ribbon as the ticket card header
-        using (LinearGradientBrush br = new LinearGradientBrush(new Rectangle(0, 0, r.Width + 1, r.Height), ExHeadL, ExHeadR, LinearGradientMode.Horizontal))
-            g.FillRectangle(br, 0, 0, r.Width, r.Height - strip);
-        using (SolidBrush shine = new SolidBrush(Color.FromArgb(22, 255, 255, 255)))
-            g.FillRectangle(shine, 0, 0, r.Width, (r.Height - strip) / 2);
-        using (SolidBrush sb = new SolidBrush(Color.FromArgb(154, 52, 18)))
-            g.FillRectangle(sb, 0, r.Height - strip, r.Width, strip);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (SolidBrush deco = new SolidBrush(Color.FromArgb(16, 255, 255, 255)))
-            g.FillEllipse(deco, r.Width - 120, -45, 130, 130);
-        using (SolidBrush ab = new SolidBrush(Color.FromArgb(235, 255, 255, 255)))
-        using (GraphicsPath ap = ExRoundF(new RectangleF(11, (r.Height - strip - 16) / 2f, 4, 16), 2))
-            g.FillPath(ab, ap);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (LinearGradientBrush br = new LinearGradientBrush(
+            r, Color.FromArgb(3, 27, 52), Color.FromArgb(64, 35, 116),
+            LinearGradientMode.Horizontal))
+            e.Graphics.FillRectangle(br, r);
+        using (Pen p = new Pen(Color.FromArgb(198, 244, 50), 1F))
+            e.Graphics.DrawRectangle(p, 0, 0, r.Width - 1, r.Height - 1);
     }
 
     private void ByteNovaClosePaint(object sender, PaintEventArgs e)
     {
-        Rectangle cr = btnClose.ClientRectangle;
-        if (cr.Width <= 0 || cr.Height <= 0) return;
-        Graphics g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        RectangleF r = new RectangleF(0.5f, 0.5f, cr.Width - 1.5f, cr.Height - 1.5f);
-        if (exCloseDown) r.Offset(0, 1);
-        // red close, same as the ticket card header
-        Color fill = exCloseDown ? Color.FromArgb(185, 28, 28) : exCloseHot ? Color.FromArgb(239, 68, 68) : Color.FromArgb(220, 38, 38);
-        using (GraphicsPath p = ExRoundF(r, 6))
+        Rectangle r = btnClose.ClientRectangle;
+        if (r.Width <= 0 || r.Height <= 0) return;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (LinearGradientBrush br = new LinearGradientBrush(
+            r, Color.FromArgb(205, 32, 48), Color.FromArgb(105, 8, 24),
+            LinearGradientMode.Vertical))
+            e.Graphics.FillRectangle(br, r);
+        using (Pen p = new Pen(Color.White, 1.8F))
         {
-            using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p);
-            using (Pen bp = new Pen(Color.FromArgb(70, 255, 255, 255), 1f)) g.DrawPath(bp, p);
+            e.Graphics.DrawLine(p, 8, 6, r.Width - 8, r.Height - 6);
+            e.Graphics.DrawLine(p, r.Width - 8, 6, 8, r.Height - 6);
         }
-        float cx = r.X + r.Width / 2f, cy = r.Y + r.Height / 2f, k = 4.5f;
-        using (Pen xp = new Pen(Color.White, 1.8f))
-        {
-            xp.StartCap = xp.EndCap = LineCap.Round;
-            g.DrawLine(xp, cx - k, cy - k, cx + k, cy + k);
-            g.DrawLine(xp, cx + k, cy - k, cx - k, cy + k);
-        }
-    }
-
-    private void ExButtonPaint(object sender, PaintEventArgs e)
-    {
-        Button b = (Button)sender;
-        Graphics g = e.Graphics;
-        g.Clear(Color.White);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        bool on = b.Enabled;
-        bool hot = on && exHotBtn == b, down = on && exDownBtn == b;
-        RectangleF r = new RectangleF(1f, 1f, b.Width - 2.5f, b.Height - 3f);
-        if (down) r.Offset(0, 1);
-        Color text;
-        bool primary = b == Submit;
-        using (GraphicsPath p = ExRoundF(r, 8))
-        {
-            if (!on)
-            {
-                // waiting state (e.g. resend countdown): soft card + progress bar
-                using (SolidBrush fb = new SolidBrush(Color.FromArgb(250, 247, 244))) g.FillPath(fb, p);
-                using (Pen bp = new Pen(ExLine, 1f)) g.DrawPath(bp, p);
-                if (b == btnResend)
-                {
-                    float frac = Math.Max(0f, Math.Min(1f, counter / 90f));
-                    RectangleF bar = new RectangleF(r.X + 10, r.Bottom - 5, (r.Width - 20) * frac, 2.5f);
-                    if (bar.Width > 1)
-                        using (SolidBrush pb = new SolidBrush(ExSaffron)) g.FillRectangle(pb, bar);
-                }
-                text = Color.FromArgb(120, 113, 108);
-            }
-            else if (primary)
-            {
-                if (!down)
-                    using (GraphicsPath sp = ExRoundF(new RectangleF(r.X, r.Y + 2, r.Width, r.Height), 8))
-                    using (SolidBrush sb = new SolidBrush(Color.FromArgb(hot ? 60 : 35, ExSaffronDark)))
-                        g.FillPath(sb, sp);
-                Color c1 = down ? ExSaffronDark : hot ? Color.FromArgb(251, 146, 60) : ExSaffron;
-                Color c2 = down ? Color.FromArgb(194, 65, 12) : hot ? ExSaffron : ExSaffronDark;
-                using (LinearGradientBrush lb = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2), c1, c2, 90f))
-                    g.FillPath(lb, p);
-                using (Pen hp = new Pen(Color.FromArgb(60, 255, 255, 255), 1f))
-                    g.DrawLine(hp, r.X + 9, r.Y + 1.2f, r.Right - 9, r.Y + 1.2f);
-                text = Color.White;
-            }
-            else
-            {
-                // secondary (ReSend OTP when active): soft saffron card with saffron outline
-                using (SolidBrush fb = new SolidBrush(down ? Color.FromArgb(254, 215, 170) : hot ? Color.FromArgb(255, 237, 213) : Color.FromArgb(255, 247, 237)))
-                    g.FillPath(fb, p);
-                using (Pen bp = new Pen(hot ? ExSaffronDark : ExSaffron, 1.4f))
-                    g.DrawPath(bp, p);
-                text = Color.FromArgb(194, 65, 12);
-            }
-        }
-
-        // icon + text, centred together
-        Size ts = TextRenderer.MeasureText(g, b.Text, b.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-        const int icon = 14, gap = 7;
-        int tw = icon + gap + ts.Width;
-        float x0 = r.X + (r.Width - tw) / 2f, cy = r.Y + r.Height / 2f;
-        using (Pen ip = new Pen(text, 1.8f))
-        {
-            ip.StartCap = ip.EndCap = LineCap.Round;
-            ip.LineJoin = LineJoin.Round;
-            if (primary)
-            {
-                g.DrawLines(ip, new[] { new PointF(x0 + 1, cy), new PointF(x0 + 5.5f, cy + 4.5f), new PointF(x0 + 13, cy - 4.5f) });
-            }
-            else if (!on)
-            {
-                g.DrawEllipse(ip, x0, cy - 7, 14, 14);
-                g.DrawLines(ip, new[] { new PointF(x0 + 7, cy - 3.5f), new PointF(x0 + 7, cy), new PointF(x0 + 10, cy + 2) });
-            }
-            else
-            {
-                g.DrawArc(ip, x0 + 1, cy - 6, 12, 12, -60, 300);
-                g.DrawLines(ip, new[] { new PointF(x0 + 13.5f, cy - 7), new PointF(x0 + 13.5f, cy - 2.5f), new PointF(x0 + 9, cy - 2.5f) });
-            }
-        }
-        TextRenderer.DrawText(g, b.Text, b.Font, new Point((int)Math.Round(x0 + icon + gap), (int)Math.Round(cy - ts.Height / 2f)), text,
-            TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
     }
 
     private void ByteNovaFormPaint(object sender, PaintEventArgs e)
     {
-        Graphics g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using (Pen outer = new Pen(Color.FromArgb(198, 244, 50), 1.2F))
+            e.Graphics.DrawRectangle(outer, 1, 1, ClientSize.Width - 3, ClientSize.Height - 3);
 
-        // spinner (status)
-        RectangleF sr = new RectangleF(14, 54, 15, 15);
-        using (Pen track = new Pen(Color.FromArgb(254, 215, 170), 2.4f))
-            g.DrawEllipse(track, sr);
-        using (Pen arc = new Pen(ExSaffron, 2.4f))
-        {
-            arc.StartCap = arc.EndCap = LineCap.Round;
-            g.DrawArc(arc, sr, exSpinAngle, 100);
-        }
-
-        // hint under the status
-        using (Font hf = new Font("Segoe UI", 8F))
-            TextRenderer.DrawText(g, "Auto-fills when received", hf, new Rectangle(36, 72, 140, 16), Color.FromArgb(120, 113, 108),
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-
-        // Aadhaar chip
-        if (!string.IsNullOrEmpty(Aadharnumber))
-        {
-            RectangleF chip = new RectangleF(14, 100, 150, 26);
-            using (GraphicsPath cp = ExRoundF(chip, 13))
-            {
-                using (SolidBrush cb = new SolidBrush(Color.FromArgb(255, 247, 237))) g.FillPath(cb, cp);
-                using (Pen cpn = new Pen(Color.FromArgb(253, 186, 116), 1f)) g.DrawPath(cpn, cp);
-            }
-            using (Font cf = new Font("Segoe UI Semibold", 8.5F))
-                TextRenderer.DrawText(g, "Aadhaar  " + new string((char)0x2022, 4) + " " + (Aadharnumber.Length > 4 ? Aadharnumber.Substring(Aadharnumber.Length - 4) : Aadharnumber), cf, Rectangle.Round(chip), ExSaffronDark,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
-        }
-
-        // OTP input box
-        DrawByteNovaCard(g, ExOtpBox, textotp.Focused ? ExSaffron : ExLine);
-
-        // outer border (follows the rounded window corners)
-        using (GraphicsPath op = ExRoundF(new RectangleF(0.5f, 0.5f, ClientSize.Width - 1.5f, ClientSize.Height - 1.5f), 5))
-        using (Pen outer = new Pen(ExLine, 1f))
-            g.DrawPath(outer, op);
+        DrawByteNovaCard(e.Graphics, new Rectangle(6, 35, 318, 40), Color.FromArgb(198, 244, 50));
+        DrawByteNovaCard(e.Graphics, new Rectangle(6, 116, 318, 44), Color.FromArgb(86, 92, 255));
     }
 
     private void DrawByteNovaCard(Graphics g, Rectangle r, Color borderColor)
     {
         using (GraphicsPath path = ByteNovaRoundedRect(r, 8))
-        using (SolidBrush fill = new SolidBrush(Color.White))
-        using (Pen border = new Pen(borderColor, borderColor == ExLine ? 1F : 1.8F))
+        using (SolidBrush fill = new SolidBrush(Color.FromArgb(7, 35, 61)))
+        using (Pen border = new Pen(borderColor, 1F))
         {
             g.FillPath(fill, path);
             g.DrawPath(border, path);
@@ -395,18 +216,6 @@ public class frmAdharOTP : Form
         return p;
     }
 
-    private static GraphicsPath ExRoundF(RectangleF r, float rad)
-    {
-        GraphicsPath p = new GraphicsPath();
-        float d = Math.Min(rad * 2f, Math.Min(r.Width, r.Height));
-        p.AddArc(r.X, r.Y, d, d, 180f, 90f);
-        p.AddArc(r.Right - d, r.Y, d, d, 270f, 90f);
-        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0f, 90f);
-        p.AddArc(r.X, r.Bottom - d, d, d, 90f, 90f);
-        p.CloseFigure();
-        return p;
-    }
-
     internal void method_0(Control control_0, Rectangle rectangle_0)
     {
         _ = control_0.Controls[0];
@@ -420,8 +229,7 @@ public class frmAdharOTP : Form
     private void ReadOTP(object j)
     {
         int i = 0;
-        //string text = "https://novabyte.in/Api/getuserotp";
-        string text = "https://expressts.co.in/api/getuserotp.php";
+        string text = "https://novabyte.in/Api/getuserotp";
         string requestUriString = text;
         string[] array = new string[5];
         string text2 = "{\"Edata\":\"";
