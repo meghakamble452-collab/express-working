@@ -4261,14 +4261,7 @@ internal class TCntrl : UserControl
         int right = strip.Right - 10;
         int badgeH = generic ? 28 : 24;
         if (login.Length > 0)
-        {
-            // display only: WEB / WEB-2 / WEB-3 show the browser's own icon instead of the text
-            string loginBrand = XtLoginBrand(login);
-            if (loginBrand != null)
-                right = XtBadgeBrand(g, loginBrand, right, scy, badgeH) - 8;
-            else
-                right = XtBadgeL(g, login, right, scy, badgeH, Color.FromArgb(219, 234, 254), XT_BLUE, "globe", 120) - 8;
-        }
+            right = XtBadgeL(g, login, right, scy, badgeH, Color.FromArgb(219, 234, 254), XT_BLUE, "globe", 120) - 8;
         if (bank.Length > 0)
             right = XtBadgeL(g, bank, right, scy, badgeH, Color.FromArgb(255, 237, 213), Color.FromArgb(194, 65, 12), "card", 190) - 8;
         XtSIcon(g, "train", new RectangleF(strip.X + 14, scy - 9, 18, 18), XT_SUCCESS, 1.9f);
@@ -4544,28 +4537,6 @@ internal class TCntrl : UserControl
             g.Restore(gs);
             using (Pen bp = new Pen(Color.FromArgb(140, 148, 163, 184), 1f)) g.DrawPath(bp, p);
         }
-    }
-
-    // Success card login chip (display only): "WEB"/"WEB-1" = Chrome, "WEB-2" = Edge, "WEB-3" = Brave.
-    // Anything else (e.g. "APP") returns null and keeps the old text chip.
-    private static string XtLoginBrand(string login)
-    {
-        string u = (login ?? "").Trim().ToUpperInvariant().Replace(" ", "");
-        if (u == "WEB" || u == "WEB-1" || u == "WEB1") return "Chrome";
-        if (u == "WEB-2" || u == "WEB2") return "Edge";
-        if (u == "WEB-3" || u == "WEB3") return "Brave";
-        return null;
-    }
-
-    // Icon-only chip: white pill with the browser's real icon centred in it. Returns its left edge.
-    private static int XtBadgeBrand(Graphics g, string brand, int right, int cy, int h)
-    {
-        int w = h + 14;
-        Rectangle r = new Rectangle(right - w, cy - h / 2, w, h);
-        XtFill(g, r, h / 2f, Color.White, Color.FromArgb(203, 213, 225));
-        float isz = h * 0.74f;
-        XtArt.Brand(g, new RectangleF(r.X + (w - isz) / 2f, cy - isz / 2f, isz, isz), brand);
-        return r.X;
     }
 
     private static int XtBadgeL(Graphics g, string text, int right, int cy, int h, Color fill, Color fg, string icon, int maxW)
