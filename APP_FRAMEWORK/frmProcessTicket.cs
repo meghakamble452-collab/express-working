@@ -1913,14 +1913,13 @@ internal class frmProcessTicket : Form
 
     private void frmProcessTicket_FormClosing(object sender, FormClosingEventArgs e)
     {
-        // X now really closes (stops the booking) instead of hiding the window.
-        //if (!_uploadDone && !_hiddenOnce)
-        //{
-        //    _hiddenOnce = true;
-        //    e.Cancel = true;
-        //    Hide();
-        //    return;
-        //}
+        if (!_uploadDone && !_hiddenOnce)
+        {
+            _hiddenOnce = true;
+            e.Cancel = true;
+            Hide();
+            return;
+        }
 
         string text = formName.Text;
         string value = "PairID";
@@ -2866,13 +2865,12 @@ internal class frmProcessTicket : Form
     {
         try
         {
-            // X now really closes (stops the booking) instead of hiding the window.
-            //if (!_uploadDone && !_hiddenOnce)
-            //{
-            //    _hiddenOnce = true;
-            //    Hide();
-            //    return;
-            //}
+            if (!_uploadDone && !_hiddenOnce)
+            {
+                _hiddenOnce = true;
+                Hide();
+                return;
+            }
 
             string text = formName.Text;
             string value = "PairID";
