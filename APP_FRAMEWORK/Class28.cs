@@ -367,13 +367,13 @@ internal class Class28
 			string name28 = "LargeSystemCache";
 			registryKey9.SetValue(name28, 1);
 			registryKey9.Close();
-			//Form owner = new Form
-			//{
-			//	TopMost = true
-			//};
-			//string text5 = "Some Important changes have been made!\r\n\r\nPlease RESTART YOUR COMPUTER.";
-			//string caption = "Restart Computer";
-			//MessageBox.Show(owner, text5, caption, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			Form owner = new Form
+			{
+				TopMost = true
+			};
+			string text5 = "Some Important changes have been made!\r\n\r\nPlease RESTART YOUR COMPUTER.";
+			string caption = "Restart Computer";
+			MessageBox.Show(owner, text5, caption, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			RegistryKey localMachine11 = Registry.LocalMachine;
 			string text6 = "SOFTWARE\\MICROSOFT\\";
 			string string_20 = Class33.string_13;
