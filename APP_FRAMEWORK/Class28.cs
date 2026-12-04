@@ -373,7 +373,7 @@ internal class Class28
 			};
 			string text5 = "Some Important changes have been made!\r\n\r\nPlease RESTART YOUR COMPUTER.";
 			string caption = "Restart Computer";
-			MessageBox.Show(owner, text5, caption, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			// MessageBox.Show(owner, text5, caption, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 			RegistryKey localMachine11 = Registry.LocalMachine;
 			string text6 = "SOFTWARE\\MICROSOFT\\";
 			string string_20 = Class33.string_13;

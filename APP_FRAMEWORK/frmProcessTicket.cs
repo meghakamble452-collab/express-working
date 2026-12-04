@@ -1,17 +1,18 @@
-﻿using System;
+﻿using Bunifu.Framework.UI;
+using IRCommDLL;
+using Microsoft.VisualBasic;
+using NEXUS;
+using NEXUS.Properties;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
-using Bunifu.Framework.UI;
-using IRCommDLL;
-using Microsoft.VisualBasic;
-using NEXUS;
-using NEXUS.Properties;
 
 namespace APP_FRAMEWORK;
 
@@ -1913,13 +1914,14 @@ internal class frmProcessTicket : Form
 
     private void frmProcessTicket_FormClosing(object sender, FormClosingEventArgs e)
     {
-        if (!_uploadDone && !_hiddenOnce)
-        {
-            _hiddenOnce = true;
-            e.Cancel = true;
-            Hide();
-            return;
-        }
+        // X now really closes (stops the booking) instead of hiding the window.
+        //if (!_uploadDone && !_hiddenOnce)
+        //{
+        //    _hiddenOnce = true;
+        //    e.Cancel = true;
+        //    Hide();
+        //    return;
+        //}
 
         string text = formName.Text;
         string value = "PairID";
@@ -2865,12 +2867,13 @@ internal class frmProcessTicket : Form
     {
         try
         {
-            if (!_uploadDone && !_hiddenOnce)
-            {
-                _hiddenOnce = true;
-                Hide();
-                return;
-            }
+            // X now really closes (stops the booking) instead of hiding the window.
+            //if (!_uploadDone && !_hiddenOnce)
+            //{
+            //    _hiddenOnce = true;
+            //    Hide();
+            //    return;
+            //}
 
             string text = formName.Text;
             string value = "PairID";
