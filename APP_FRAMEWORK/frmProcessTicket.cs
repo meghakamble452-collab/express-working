@@ -2095,7 +2095,7 @@ internal class frmProcessTicket : Form
         btnClose.Image = null;
         btnClose.SizeMode = PictureBoxSizeMode.Zoom;
         btnClose.Visible = true;
-        btnClose.Size = new Size(XhS(22), XhS(22));
+        btnClose.Size = new Size(XhS(18), XhS(18));
         btnClose.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         btnClose.Location = new Point(panel1.ClientSize.Width - btnClose.Width - XhS(5), XhS(3));
         btnClose.BackColor = Color.Transparent;
@@ -2120,7 +2120,7 @@ internal class frmProcessTicket : Form
             PanelHelder.Dock = DockStyle.Top;
             PanelHelder.Height = XhS(XH_HEAD);
             PanelHelder.BackColor = XH_HEAD_L;
-            PanelHelder.Padding = new Padding(XhS(42), 0, XhS(44), XhS(3));
+            PanelHelder.Padding = new Padding(XhS(32), 0, XhS(34), XhS(3));
             try
             {
                 typeof(Control).GetProperty("DoubleBuffered",
@@ -2239,7 +2239,7 @@ internal class frmProcessTicket : Form
     private static readonly Color XH_HEAD_R = Color.FromArgb(248, 158, 44);
     private static readonly Color XH_ORANGE = Color.FromArgb(245, 146, 28);
     private static readonly Color XH_NAVY = Color.FromArgb(15, 42, 92);
-    private const int XH_HEAD = 39;   // 36px band (30px close badge + 3px margins) + 3px navy underline
+    private const int XH_HEAD = 28;   // 36px band (30px close badge + 3px margins) + 3px navy underline
     private bool xhCloseHot, xhCloseDown;
     // Header fonts are 96-DPI PIXEL fonts (9pt = 12px, 10.5pt = 14px) so they scale exactly once, by k.
     private readonly Font xhFInfo = new Font("Segoe UI Semibold", 12f, FontStyle.Regular, GraphicsUnit.Pixel);
@@ -2591,37 +2591,37 @@ internal class frmProcessTicket : Form
         using (SolidBrush o = new SolidBrush(XH_NAVY))
             g.FillRectangle(o, 0, ch - 3, cw, 3);
 
-        // Login / browser icon on a white badge.
-        int h = ch - 3;
-        Rectangle badge = new Rectangle(9, (h - 26) / 2, 26, 26);
-        using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0)))
+            // Login / browser icon on a white badge.
+            int h = ch - 3;
+            Rectangle badge = new Rectangle(8, (h - 20) / 2, 20, 20);
+            using (SolidBrush sh = new SolidBrush(Color.FromArgb(50, 0, 0, 0)))
             g.FillEllipse(sh, badge.X, badge.Y + 1, badge.Width, badge.Height);
         using (SolidBrush wb = new SolidBrush(Color.White))
             g.FillEllipse(wb, badge);
-        DrawByteNovaHeaderLoginIcon(g, new Rectangle(badge.X + 4, badge.Y + 4, 18, 18), _byteNovaHeaderLoginIcon);
+            DrawByteNovaHeaderLoginIcon(g, new Rectangle(badge.X + 3, badge.Y + 3, 14, 14), _byteNovaHeaderLoginIcon);
 
-        // Ticket name is the formName label; Train | Date | Quota | Class sits beside it in a glass pill.
-        string ticketName = (formName != null) ? formName.Text : string.Empty;
+            // Ticket name is the formName label; Train | Date | Quota | Class sits beside it in a glass pill.
+            string ticketName = (formName != null) ? formName.Text : string.Empty;
         Font nameFont = formName != null ? xhFName : xhFInfo;   // logical twin of formName.Font
         Size ns = XtArt.Measure(g, ticketName, nameFont, Size.Empty, TextFormatFlags.NoPadding);
         string info = _byteNovaHeaderJourneyInfo ?? "";
         if (info.Length > 0)
         {
             int px = (int)Math.Round(c.Padding.Left / k) + ns.Width + 10;
-            // stop short of the in-header close button
-            int maxRight = (btnClose != null && btnClose.Visible ? (int)Math.Round(btnClose.Left / k) : cw - 26) - 8;
-            Size isz = XtArt.Measure(g, info, xhFInfo, Size.Empty, TextFormatFlags.NoPadding);
-            int pw = Math.Min(isz.Width + 18, Math.Max(0, maxRight - px));
-            if (pw > 24)
-            {
-                Rectangle pill = new Rectangle(px, (h - 22) / 2, pw, 22);
-                using (GraphicsPath pp = XtArt.Round(pill, 11))
+                // stop short of the in-header close button
+                int maxRight = (btnClose != null && btnClose.Visible ? (int)Math.Round(btnClose.Left / k) : cw - 22) - 8;
+                Size isz = XtArt.Measure(g, info, xhFInfo, Size.Empty, TextFormatFlags.NoPadding);
+                int pw = Math.Min(isz.Width + 14, Math.Max(0, maxRight - px));
+                if (pw > 20)
                 {
+                    Rectangle pill = new Rectangle(px, (h - 17) / 2, pw, 17);
+                    using (GraphicsPath pp = XtArt.Round(pill, 8.5f))
+                    {
                     using (SolidBrush pb = new SolidBrush(Color.FromArgb(42, 255, 255, 255))) g.FillPath(pb, pp);
                     using (Pen pen = new Pen(Color.FromArgb(70, 255, 255, 255))) g.DrawPath(pen, pp);
                 }
-                XtArt.Text(g, info, xhFInfo, new Rectangle(pill.X + 9, pill.Y, pill.Width - 14, pill.Height),
-                    Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    XtArt.Text(g, info, xhFInfo, new Rectangle(pill.X + 7, pill.Y, pill.Width - 12, pill.Height),
+                        Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
                     TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             }
         }

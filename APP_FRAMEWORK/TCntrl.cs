@@ -1451,8 +1451,21 @@ internal class TCntrl : UserControl
             WithCapchtaInputlogin = true;
             WithOtpInputlogin = false;
         }
+        //lblAvailability.Visible = true;
+        //method_5();
+
+        //// ByteNova compact UI: after successful login show the real bottom status panel.
+        //ShowByteNovaAfterLoginPanel();
+
+
         lblAvailability.Visible = true;
-        method_5();
+
+        // Validation fail (ID / bank / quota) -> OK dabane par login-ke-baad wala UI swap mat karo,
+        // warna card ka layout badalta hai aur browser window screen se gayab ho jati hai.
+        if (!method_5())
+        {
+            return;
+        }
 
         // ByteNova compact UI: after successful login show the real bottom status panel.
         ShowByteNovaAfterLoginPanel();
@@ -1465,11 +1478,73 @@ internal class TCntrl : UserControl
         }
     }
 
-    private void method_5()
+    //private void method_5()
+    //{
+    //    if (cboSlot.SelectedIndex <= 0)
+    //    {
+    //        cboSlot.SelectedIndex = 1;
+    //    }
+    //    else if (cboID.SelectedIndex <= 0)
+    //    {
+    //        if (StatClass.WebLogin)
+    //        {
+    //            StatClass.WebLogin = false;
+    //        }
+    //        if (StatClass.ApptLogin)
+    //        {
+    //            StatClass.ApptLogin = false;
+    //        }
+    //        string text = "Please select valid IRCTC ID for Booking.";
+    //        string caption = "IRCTC ID";
+    //        MessageBox.Show(text, caption, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+    //    }
+    //    else if (cboQuota.SelectedIndex >= 0)
+    //    {
+    //        if (cboGateway.SelectedIndex < 0)
+    //        {
+    //            if (StatClass.WebLogin)
+    //            {
+    //                StatClass.WebLogin = false;
+    //            }
+    //            if (StatClass.ApptLogin)
+    //            {
+    //                StatClass.ApptLogin = false;
+    //            }
+    //            string text2 = "Please select valid Bank for Booking.";
+    //            string caption2 = "Bank";
+    //            MessageBox.Show(text2, caption2, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+    //        }
+    //        else
+    //        {
+    //            bool_0 = Control.ModifierKeys == Keys.Control;
+    //            if (eventHandler_0 != null)
+    //            {
+    //                eventHandler_0(this, null);
+    //            }
+    //        }
+    //    }
+    //    else
+    //    {
+    //        if (StatClass.WebLogin)
+    //        {
+    //            StatClass.WebLogin = false;
+    //        }
+    //        if (StatClass.ApptLogin)
+    //        {
+    //            StatClass.ApptLogin = false;
+    //        }
+    //        string text3 = "Please select valid Quota for Booking.";
+    //        string caption3 = "Quota";
+    //        MessageBox.Show(text3, caption3, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+    //    }
+    //}
+
+    private bool method_5()
     {
         if (cboSlot.SelectedIndex <= 0)
         {
             cboSlot.SelectedIndex = 1;
+            return false;
         }
         else if (cboID.SelectedIndex <= 0)
         {
@@ -1484,6 +1559,7 @@ internal class TCntrl : UserControl
             string text = "Please select valid IRCTC ID for Booking.";
             string caption = "IRCTC ID";
             MessageBox.Show(text, caption, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+            return false;
         }
         else if (cboQuota.SelectedIndex >= 0)
         {
@@ -1500,6 +1576,7 @@ internal class TCntrl : UserControl
                 string text2 = "Please select valid Bank for Booking.";
                 string caption2 = "Bank";
                 MessageBox.Show(text2, caption2, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+                return false;
             }
             else
             {
@@ -1508,6 +1585,7 @@ internal class TCntrl : UserControl
                 {
                     eventHandler_0(this, null);
                 }
+                return true;
             }
         }
         else
@@ -1523,6 +1601,7 @@ internal class TCntrl : UserControl
             string text3 = "Please select valid Quota for Booking.";
             string caption3 = "Quota";
             MessageBox.Show(text3, caption3, MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+            return false;
         }
     }
 
@@ -2672,10 +2751,10 @@ internal class TCntrl : UserControl
         float breath = attention == 1 ? 1f : XtBreathScale();
         Color textC = goldOn ? Color.White : attention != 0 ? deepGold : pal[5];
         Color pillC = goldOn ? Color.FromArgb(146, 64, 14) : attention != 0 ? gold : pal[6];   // number-pill colour
-        XtDrawStatusText(g, XtStatusDisplayText(liveStatus), new Rectangle(sr.X + 34, sr.Y + 1, sr.Width - 44, sr.Height - 2), textC, breath, goldOn, pillC);
+            XtDrawStatusText(g, XtStatusDisplayText(liveStatus), new Rectangle(sr.X + 34, sr.Y + 2, sr.Width - 44, sr.Height - 4), textC, breath, goldOn, pillC);
 
-        // ---- row 1 : Journey + Train / Quota ----
-        XtCard(g, XT_ROW1);
+            // ---- row 1 : Journey + Train / Quota ----
+            XtCard(g, XT_ROW1);
         int cy1 = XT_ROW1.Y + XT_ROW1.Height / 2;
         XtGlyph(g, "pin", new Rectangle(XT_ROW1.X + 10, cy1 - 6, 12, 12));
         XtCaption(g, "Journey", XT_ROW1.X + 26, cy1, XT_JOURNEY.X - (XT_ROW1.X + 26) - 2);
@@ -3745,7 +3824,7 @@ internal class TCntrl : UserControl
     private const int XT_LW = 460, XT_LH = 248;
     private int XT_W { get { return XtS(XT_LW); } }
     private int XT_H { get { return XtS(XT_LH); } }
-    private static readonly Rectangle XT_STATUS = new Rectangle(10, 10, 440, 34);
+    private static readonly Rectangle XT_STATUS = new Rectangle(10, 10, 440, 38);
     private static readonly Rectangle XT_ROW1 = new Rectangle(10, 52, 440, 42);
     private static readonly Rectangle XT_ROW2 = new Rectangle(10, 100, 440, 42);
     private static readonly Rectangle XT_ROW3 = new Rectangle(10, 148, 440, 42);
