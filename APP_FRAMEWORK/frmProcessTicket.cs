@@ -1976,6 +1976,43 @@ internal class frmProcessTicket : Form
         Close();
     }
 
+    // Case-insensitive + exception-safe read of the open-pair counter for a ticket name.
+    private static int GetOpenPairs(string tktName)
+    {
+        if (string.IsNullOrEmpty(tktName)) return 0;
+        try
+        {
+            foreach (KeyValuePair<string, int> kv in Class28.dictionary_9)
+            {
+                if (string.Equals(kv.Key, tktName, StringComparison.CurrentCultureIgnoreCase))
+                    return kv.Value;
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    // Keep the Express header (frmMain) alive, visible and in front after this window closes.
+    private static void ReactivateMain()
+    {
+        try
+        {
+            foreach (Form f in Application.OpenForms)
+            {
+                if (f is frmMain && !f.IsDisposed)
+                {
+                    if (f.WindowState != FormWindowState.Normal)
+                        f.WindowState = FormWindowState.Normal;
+                    f.Show();
+                    f.Activate();
+                    f.BringToFront();
+                    break;
+                }
+            }
+        }
+        catch { }
+    }
+
     private void PanelHelder_MouseDown(object sender, MouseEventArgs e)
     {
         Control control = ((Panel)sender).Parent;
@@ -2863,36 +2900,69 @@ internal class frmProcessTicket : Form
 
     }
 
+    //private void btnClose_Click(object sender, EventArgs e)
+    //{
+    //    try
+    //    {
+    //        // X now really closes (stops the booking) instead of hiding the window.
+    //        //if (!_uploadDone && !_hiddenOnce)
+    //        //{
+    //        //    _hiddenOnce = true;
+    //        //    Hide();
+    //        //    return;
+    //        //}
+
+    //        string text = formName.Text;
+    //        string value = "PairID";
+    //        if (!text.Contains(value) && Class28.dictionary_9[formName.Text] > 0)
+    //        {
+    //            Form owner = Program.TopMost_();
+    //            string text2 = "You Cant Close Main Window\r\nFirst Close All Pair";
+    //            string caption = "Express";
+    //            MessageBox.Show(owner, text2, caption, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+    //        }
+    //        else
+    //        {
+    //            Thread thread = new Thread(close);
+    //            thread.IsBackground = true;
+    //            thread.Start(0);
+    //        }
+    //    }
+    //    catch (Exception)
+    //    {
+    //    }
+    //}
+
     private void btnClose_Click(object sender, EventArgs e)
     {
+        if (close_) return;                 // double click / re-entry par dobara na chale
+
+        bool closed = false;
         try
         {
-            // X now really closes (stops the booking) instead of hiding the window.
-            //if (!_uploadDone && !_hiddenOnce)
-            //{
-            //    _hiddenOnce = true;
-            //    Hide();
-            //    return;
-            //}
-
             string text = formName.Text;
             string value = "PairID";
-            if (!text.Contains(value) && Class28.dictionary_9[formName.Text] > 0)
+
+            if (!text.Contains(value) && GetOpenPairs(text) > 0)
             {
                 Form owner = Program.TopMost_();
                 string text2 = "You Cant Close Main Window\r\nFirst Close All Pair";
                 string caption = "Express";
                 MessageBox.Show(owner, text2, caption, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+                return;
             }
-            else
-            {
-                Thread thread = new Thread(close);
-                thread.IsBackground = true;
-                thread.Start(0);
-            }
+
+            close_ = true;      // Close() se PEHLE set — FormClosing khud ko block nahi karega
+            closed = true;
+            Close();            // usi UI thread par, alag thread nahi
         }
         catch (Exception)
         {
+            try { close_ = true; closed = true; Close(); } catch { }
+        }
+        finally
+        {
+            if (closed) ReactivateMain();   // header window hamesha zinda + saamne
         }
     }
 }
