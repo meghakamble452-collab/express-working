@@ -829,7 +829,7 @@ public partial class frmLogin : Form
     public static bool CertificateValidation(object object_18, X509Certificate x509Certificate_0, X509Chain x509Chain_0, SslPolicyErrors sslPolicyErrors_0)
     {
         bool result = false;
-		return true;
+		//return true;
 		if (Program.BypassAnalizer)
         {
             return true;
@@ -1036,10 +1036,11 @@ public partial class frmLogin : Form
             Program.dictionary_2 = StatClass.GetNet();
             Program.dictionary_3 = StatClass.GetDebit();
             Program.dictionary_4 = StatClass.GetCredit();
+            Program.VpsVersion = appversion;
 
-            return true;
+            //return true;
 
-            return true;
+            //return true;
         }
         string link = "https://expressts.co.in/api/login.php";
         File.AppendAllText("IRLOG\\link.log", link + Environment.NewLine);

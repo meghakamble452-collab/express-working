@@ -1462,9 +1462,14 @@ internal class frmProcessTicket : Form
             {
                 if (pnl.Controls[string_5] is TCntrl tCntrl)
                 {
+                    //if (int_3 != 4)
+                    //{
+                    //    tCntrl.StatusChange(int_3, string_4);
+                    //}
                     if (int_3 != 4)
                     {
                         tCntrl.StatusChange(int_3, string_4);
+                        try { UploadFailStatus(int_3, string_4, tCntrl); } catch { }
                     }
                     else
                     {
@@ -1482,6 +1487,46 @@ internal class frmProcessTicket : Form
             string text11 = "SetUpdatedStatus statusCode: ";
             Class28.smethod_26(text11 + int_3, ex.ToString());
         }
+    }
+
+    // Failure status panel tak bhejta hai. Poori tarah isolated: koi bhi error ho to chup-chaap ignore.
+    private void UploadFailStatus(int code, string msg, TCntrl c)
+    {
+        try
+        {
+            if (!_failUploadOn) return;
+            if (c == null || c.IsDisposed) return;
+            if (code != 2 && code != 53) return;
+            if (string.IsNullOrWhiteSpace(msg)) return;
+            if (msg.StartsWith("Ready")) return;
+            if (msg.Contains("Success")) return;
+
+            string key = c.Name + "|" + msg;
+            lock (_failSent)
+            {
+                if (_failSent.Contains(key)) return;
+                _failSent.Add(key);
+                if (_failSent.Count > 500) _failSent.Clear();
+            }
+
+            string status = msg.Replace("|", "/").Replace("#", " ").Trim();
+            if (status.Length == 0) return;
+            if (status.Length > 200) status = status.Substring(0, 200);
+
+            string train = "", sd = "", gw = "";
+            try { train = c.cboTrain.Text; } catch { }
+            try { sd = c.lblTktName.Text; } catch { }
+            try { gw = c.cboGateway.Text; } catch { }
+            if (string.IsNullOrEmpty(train)) train = "NA";
+            if (string.IsNullOrEmpty(sd)) sd = "NA";
+            if (string.IsNullOrEmpty(gw)) gw = "NA";
+
+            string payload = status + "|" + train + "|" + sd + "|" + status + "|" + gw
+                           + "#" + DateTime.Now.ToString("HH:mm:ss") + "#";
+
+            try { Staticm.QueueResultUpload(payload); } catch { }
+        }
+        catch { }
     }
 
     public static int WindowCount()
@@ -1822,6 +1867,8 @@ internal class frmProcessTicket : Form
     }
 
     private bool _uploadDone;
+    private static readonly HashSet<string> _failSent = new HashSet<string>();
+    private static bool _failUploadOn = true;   // false karne se upload band, flow same rahega
     private bool _hiddenOnce;
 
     private static string GetBankName(string str)
